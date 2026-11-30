@@ -545,8 +545,13 @@ Core. A provider with `heads: standby` exports with Core subscription settings a
 comment: the first standby provider subscribes when no provider on the chain is live.
 Turned-off providers are left out and listed in the header comment. Chain-level
 `transactions` policies are included, and `log_ranges` is left out because Core does not
-read it yet. The export returns 422 `invalid_config` only when
-a send policy would lose all its relays or all its providers outside the policy (the readers). `DELETE` removes it; URLs naming it then serve as `premium`. When Custom
+read it yet. A provider's `limits.history_from` exports as Core's `archival: false` with the
+chain's `selection.archival_threshold`, plus `max_block_age` for a shallower state age.
+Core enforces exported history depth for block-number reads only. The export returns 422
+`invalid_config` when a send policy would lose all its relays or all its providers outside
+the policy (the readers), or when a `history_from` can't be exported. To export, give every
+history resource one age (a shallower `state` age is allowed), use the same age on every
+age-limited provider of a chain, and replace any `{block: N}` depth with an age. `DELETE` removes it; URLs naming it then serve as `premium`. When Custom
 access lapses, the profile is kept and its URLs return 402
 `custom_access_expired` until access is renewed.
 
@@ -947,6 +952,7 @@ Streams read errors use the shapes in [Errors and funding](#errors-and-funding).
 | 400 `unknown_chain`, `unknown_strategy` on RPC | Use a value from `/agent.json` (`ethereum`, not `mainnet`) |
 | `-32602` `log_range_limit`, or `timeout` on `eth_getLogs` | Narrow the `eth_getLogs` block range |
 | `-32602` `log_filter_refused` on `eth_getLogs` | Add an address filter |
+| `-32005` `rate_limit` | The upstreams were throttled; retry after `error.data.retry_after_ms` |
 | `custom_access_required` | Buy Custom access or have the owner subscribe |
 | `payment_conflict`, `payment_pending` or payment 202 | Read `GET /api/v1/purchases/<id>` using the returned purchase ID; never pay again |
 | 409 `beneficiary_conflict` | Never pay again; keep the purchase ID and signed payment, report the key with `POST /api/v1/feedback`, then retry the same request |
