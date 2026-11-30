@@ -9,6 +9,46 @@ explains it. To check what's serving right now, read `source_sha` from
 [`/api/health`](https://lasso.sh/api/health). RPC Core releases have their own
 notes on [GitHub](https://github.com/jaxernst/lasso-rpc/releases).
 
+<Update label="November 29, 2026, second release" description="Release 334" tags={["Custom profiles", "Reliability"]}>
+
+- **Declare a provider's history depth per resource.** A Custom provider's
+  `limits.history_from` sets the oldest block it serves, as `genesis`, a block
+  number or an age, for every resource or separately for state, logs, blocks,
+  trace and debug. Older requests never reach it, and the YAML export carries
+  the depth to RPC Core.
+  [Custom profiles](/cloud/custom-profiles#the-document)
+- **`request_budget` accepts fractional rates**, down to one request a day.
+- Read exhaustion, method-refusal and WebSocket logs failover reliability
+  improvements.
+
+</Update>
+
+<Update label="November 29, 2026" description="Release 333" tags={["Reliability"]}>
+
+- `eth_getLogs` range advice follows one rule on every path, and a provider
+  that reports its quota spent in response headers is skipped until its reset.
+- Subscription setup and `eth_getLogs` range-splitting reliability
+  improvements.
+
+</Update>
+
+<Update label="November 28, 2026" description="Release 332" tags={["Custom profiles", "Errors", "WebSocket"]}>
+
+- **Give a Custom provider a request budget.** `request_budget:
+  {requests_per_second, burst}` caps what each Lasso node sends a provider;
+  one out of budget is skipped and the request goes to another provider.
+  [Custom profiles](/cloud/custom-profiles#the-document)
+- **Throttled reads say when to retry.** A read whose providers were all
+  rate limited or unable to serve it returns retryable `-32005` `rate_limit`
+  with `error.data.retry_after_ms`, the soonest provider reset.
+  [Signals and errors](/cloud/reference/signals-and-errors)
+- **Subscriptions stay open on a lagging replacement.** After failover to a
+  provider behind the last block you received, Lasso waits for it to catch up
+  instead of closing, and replays logs dropped during recovery.
+- Routing reliability improvements.
+
+</Update>
+
 <Update label="November 27, 2026, second release" description="Release 331" tags={["eth_getLogs", "Reliability"]}>
 
 - **Measured `eth_getLogs` ranges are published.** [`llms.txt`](https://lasso.sh/llms.txt)
