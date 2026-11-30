@@ -90,9 +90,12 @@ return `-32602` with `data.reason: "log_range_too_large"` and `data.action:
 
 When Lasso's own retry budget for a read runs out across several providers
 without a usable response, it returns its own error instead of the last
-provider's: `-32601` when every attempt was rejected as unsupported, `-32005`
-when every attempt was rate limited or had exhausted its provider allowance,
-otherwise `-32000`. `error.data.upstream_attempts` is how many providers Lasso
+provider's: `-32601` when every attempt was rejected as unsupported;
+retryable `-32005` with `data.code: "rate_limit"` when at least one provider was
+rate limited and the rest were throttled or couldn't serve the read, with
+`error.data.retry_after_ms` set to the soonest stated provider reset; otherwise
+`-32000`. When every throttle was a spent provider allowance, the error is final
+(`retryable: false`, no `retry_after_ms`), because waiting doesn't restore it. `error.data.upstream_attempts` is how many providers Lasso
 tried, and `error.data.categories` breaks that count down by cause; neither
 upstream identities, messages nor response data are included.
 
