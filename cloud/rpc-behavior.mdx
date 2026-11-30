@@ -129,9 +129,7 @@ Final transaction errors carry `error.data.error_type: transaction_rejection`,
 transaction; when `false`, it says to check the transaction's hash for a
 receipt before signing a new one, then address the cause in the error message.
 Private, bundle, cancellation, conditional and synchronous send methods are
-sends too: on a chain with a
-[`transactions` policy](/cloud/custom-profiles#the-document) they stay inside its
-providers, and only `eth_sendRawTransaction` gets the final hash lookup.
+sends too, and only `eth_sendRawTransaction` gets the final hash lookup.
 
 A successful response means a provider accepted the transaction, not that it
 was included. Your app owns signing, nonces, replacement, receipts and finality.
