@@ -13,9 +13,9 @@ Select a strategy in the request URL:
 
 | Route | Selection |
 | --- | --- |
-| `/rpc/:chain` | Application default; shipped as `load_balanced` |
-| `/rpc/load-balanced/:chain` | Randomized order with distinct-instance first pass for replay-safe calls |
-| `/rpc/fastest/:chain` | Recent reliability-qualified latency |
+| `/rpc/:chain` | Application default; shipped as `balanced_fast` |
+| `/rpc/load-balanced/:chain` | Randomized order that defers routes failing clearly more than their peers, with a distinct-instance first pass for replay-safe calls |
+| `/rpc/fastest/:chain` | The balanced-fast ranking at a sharper exponent, so the quickest provider takes nearly all traffic |
 | `/rpc/balanced-fast/:chain` | Random order weighted toward lower recent latency; `latency-weighted` is a permanent alias |
 | `/rpc/priority/:chain` | Configured provider `priority` order |
 | `/rpc/round-robin/:chain` | Alias for `load-balanced`: randomized order per request, reported as `load_balanced` in metadata |
@@ -25,10 +25,11 @@ Select a strategy in the request URL:
 The chain must be configured in the profile. WebSocket routes take the same
 segments under `/ws/rpc`.
 
-The application default can be set to `:priority` in an Elixir configuration:
+The application default can be set to another strategy in an Elixir
+configuration, such as `:load_balanced` or `:priority`:
 
 ```elixir
-config :lasso, :provider_selection_strategy, :priority
+config :lasso, :provider_selection_strategy, :load_balanced
 ```
 
 Strategy names in metadata use underscores, such as `load_balanced` and
@@ -36,7 +37,19 @@ Strategy names in metadata use underscores, such as `load_balanced` and
 
 ## Load balanced
 
-Core starts from a randomized channel order. For replay-safe unary calls, it
+Core orders physical provider instances by a weighted random permutation, then
+the transports within each instance. Routes share load equally unless one fails
+clearly more often than its peers. Each route keeps a recent failure rate per
+kind of request, where a timeout, provider error or transport failure counts and
+a rate limit does not. A route whose rate is above both twice the peers' lower
+median and 1/32 gets fewer first picks, weighted by the square of that ratio and
+never below 1/8 of a peer's share. It keeps earning samples at that share and
+returns to an equal one as its rate decays. At least half of the measured
+instances always keep full weight, and when every route fails alike none is
+deferred. Set `LASSO_PROVIDER_KNOWLEDGE_FAILURE_RATE_DEFERRAL_MODE=off` to share
+load equally regardless of failure rate.
+
+For replay-safe unary calls, it
 tries distinct **physical provider instances** before alternate transports of an
 already considered instance within each health tier. HTTP and WebSocket routes
 to the same instance do not count as two physical providers. Distinct instances
@@ -49,8 +62,8 @@ admission still applies when a deferred channel is selected.
 
 Alternate transports remain available, but trying another instance first can
 delay a working alternate on the previous instance. Unsafe and unknown methods
-retain their shuffled order and existing dispatch limits. Other strategies are
-unchanged.
+retain their order and existing dispatch limits. Answers that arrive in time are
+not ranked by latency; `balanced-fast` and `fastest` do that.
 
 This ordering does not increase the three-dispatch limit or original deadline,
 infer archive capability, or promise equal provider shares or capacity-aware
@@ -59,29 +72,30 @@ dispatch budget can reach. Qualify historical reads against your actual upstream
 
 ## Fastest
 
-Fastest places reliability-qualified channels first, ordered by recent mean
-successful-attempt latency. Successful p95 and provider/transport identity break
-ties. Evidence is local to the routing node and kept per transport and kind of
-request: basic reads, state, logs, trace, transactions and subscriptions, with
-unknown methods sharing one group. A fast `eth_blockNumber` qualifies a provider
-for basic reads, not for `eth_getBalance` or `eth_getLogs`. Lasso's own
-background requests can seed cold-start order within a kind but never qualify
-client traffic.
+Fastest ranks with the [balanced-fast](#balanced-fast) permutation at exponent 8
+instead of 3, so the quickest measured provider takes nearly all traffic. At a
+twofold latency gap the slower of two providers goes first in about one request
+in 257; at a tenfold gap, about one in 10^8. Every request runs the full
+ranking. Evidence is local to the routing node and kept per transport and kind
+of request: basic reads, state, logs, trace, transactions and subscriptions,
+with unknown methods sharing one group. A fast `eth_blockNumber` qualifies a
+provider for basic reads, not for `eth_getBalance` or `eth_getLogs`. Lasso's own
+background requests can seed order within a kind but never qualify client
+traffic.
 
-Unqualified channels remain available after qualified channels, in two groups:
-first those whose evidence isn't unreliable, then unreliable ones (three
-consecutive failures, or a recent success probability below 0.75, in evidence
-that hasn't gone stale). Each group orders by prior latency, then provider and
-transport identity — so a channel that's failing doesn't sort ahead of one
-that's merely untried. When no channel qualifies, Core reports availability
-degradation and uses that same two-group order. Missing or stale evidence does
-not become proof that a provider is fast or reliable. Lifetime dashboard
-averages are not the routing score.
+One unproven provider per request, with no latency evidence or only stale
+evidence, competes at 1/8 of the quickest's weight. Against one measured
+provider, an untried one gets about one first pick in nine until it has a
+sample, so a slow first winner can't hold a kind of request and a provider that
+slows down is measured again. Providers with unreliable evidence (three
+consecutive failures, or a recent success probability below 0.75) order after
+the others. Lifetime dashboard averages are not the routing score.
 
 ## Balanced fast
 
-Balanced fast sits between load-balanced and fastest: load stays spread while
-the quickest providers receive more of it. It also places reliability-qualified channels first. Within a
+Balanced fast is the default for a URL that names no strategy. It sits between
+load-balanced and fastest: load stays spread while the quickest providers
+receive more of it. It also places reliability-qualified channels first. Within a
 measured group, it calculates relative weights:
 
 ```text
@@ -91,15 +105,21 @@ ordering key = -log(U) / weight
 
 Lower ordering keys come first. Reliability determines qualification; it is not
 a multiplier in this formula. There is no latency floor or weight floor.
-Reliable channels order in four groups: (1) the weighted permutation of
-channels with current latency evidence, plus one channel with no evidence
-chosen at random and weighted like the quickest, so it earns a sample instead
-of being starved; (2) the remaining channels with no latency evidence; (3)
-channels whose evidence has gone stale; (4) unreliable channels (three
+Reliable channels order in groups: (1) the weighted permutation of channels
+with current latency evidence, plus one unproven channel (no latency evidence,
+or only evidence that has gone stale) chosen at random and weighted like the
+quickest, so it earns a sample instead of being starved and an expired channel
+is retried rather than left last; (2) the remaining unproven channels; (3)
+unreliable channels (three
 consecutive failures, or a recent success probability below 0.75), ordered
-among themselves the same way. At most one unmeasured channel ranks ahead of
-measured ones — health tiering runs afterward and can still move a measured
-channel with a half-open circuit behind unmeasured ones. If nothing qualifies,
+among themselves the same way. At most one unproven channel ranks ahead of
+measured ones; health tiering runs afterward and can still move a measured
+channel with a half-open circuit behind unproven ones.
+
+A channel's evidence expires for ranking five minutes after its last
+comparable observation. Each consecutive client failure after the first doubles
+that lifetime, up to an hour, and a success resets it, so a channel that never
+answers is re-sampled a few times a day instead of every five minutes. If nothing qualifies,
 available recent latency priors still order the fallback group; a wholly
 unmeasured group is shuffled uniformly.
 
@@ -164,7 +184,7 @@ may fail over are defined in
 [provider selection](/concepts/provider-selection#execution-and-failover) and
 the [method contract](/api/supported-methods).
 
-This contract is grounded in the released [routing guide](https://github.com/jaxernst/lasso-rpc/blob/v0.9.0/docs/ROUTING.md),
-[Fastest](https://github.com/jaxernst/lasso-rpc/blob/v0.9.0/lib/lasso/core/selection/strategies/fastest.ex),
-[BalancedFast](https://github.com/jaxernst/lasso-rpc/blob/v0.9.0/lib/lasso/core/selection/strategies/balanced_fast.ex)
-and [execution envelope](https://github.com/jaxernst/lasso-rpc/blob/v0.9.0/lib/lasso/core/request/execution_envelope.ex).
+This contract is grounded in the released [routing guide](https://github.com/jaxernst/lasso-rpc/blob/v0.10.0/docs/ROUTING.md),
+[Fastest](https://github.com/jaxernst/lasso-rpc/blob/v0.10.0/lib/lasso/core/selection/strategies/fastest.ex),
+[BalancedFast](https://github.com/jaxernst/lasso-rpc/blob/v0.10.0/lib/lasso/core/selection/strategies/balanced_fast.ex)
+and [execution envelope](https://github.com/jaxernst/lasso-rpc/blob/v0.10.0/lib/lasso/core/request/execution_envelope.ex).
