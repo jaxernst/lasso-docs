@@ -26,18 +26,18 @@ should be interpreted; do not add overlapping summaries as independent work.
 
 ## How strategies use evidence
 
-**Fastest** orders reliability-qualified candidates by recent successful mean
-latency, with successful p95 and identity tie-breakers. Unqualified candidates
-remain as fallbacks. Missing and stale evidence do not establish reliability.
+**Fastest** uses the balanced-fast ranking at exponent 8, so the quickest
+measured candidate takes nearly all traffic while one unproven candidate per
+request competes at 1/8 of its weight. Missing and stale evidence do not
+establish reliability.
 
 **Balanced fast** uses relative weights `(best_mean / candidate_mean)^beta`
 and exponential-race ordering `-log(U) / weight`. Reliability is a qualification
-boundary, not a success-rate multiplier. There is no weight floor or hidden
-exploration share. Available latency priors can still order unqualified fallbacks;
-unmeasured channels are shuffled.
+boundary, not a success-rate multiplier. There is no weight floor. One unproven
+channel per request is weighted like the quickest so it earns a sample.
 
-**Load balanced** starts from a randomized order and gives distinct physical
-instances a [bounded first pass](/concepts/routing-strategies#load-balanced) for
+**Load balanced** starts from a randomized order, defers routes that fail
+clearly more often than their peers, and gives distinct physical instances a [bounded first pass](/concepts/routing-strategies#load-balanced) for
 replay-safe calls within each health tier. It does not rank by a benchmark score.
 **Priority** uses configured order. All strategies apply
 [health tiering](/concepts/routing-strategies#health-comes-first) and live admission.
@@ -65,7 +65,7 @@ exceed that threshold before the next trim, and aggregated provider/method score
 entries have no fixed cardinality cap in this release. It is not a durable
 complete request journal. Monitor process and ETS memory for your configured
 profile, method, and provider mix. The released
-[BenchmarkStore source](https://github.com/jaxernst/lasso-rpc/blob/v0.9.0/lib/lasso/core/benchmarking/benchmark_store.ex)
+[BenchmarkStore source](https://github.com/jaxernst/lasso-rpc/blob/v0.10.0/lib/lasso/core/benchmarking/benchmark_store.ex)
 defines the exact behavior; this page does not assign a fixed per-call overhead
 or memory footprint to every deployment.
 
@@ -75,6 +75,6 @@ it is not hosted capacity or an SLA. [Versions and evidence](/releases-and-avail
 links the current release acceptance evidence.
 
 Implementation references:
-[Fastest](https://github.com/jaxernst/lasso-rpc/blob/v0.9.0/lib/lasso/core/selection/strategies/fastest.ex),
-[BalancedFast](https://github.com/jaxernst/lasso-rpc/blob/v0.9.0/lib/lasso/core/selection/strategies/balanced_fast.ex),
-and [routing evidence](https://github.com/jaxernst/lasso-rpc/blob/v0.9.0/lib/lasso/core/routing_evidence.ex).
+[Fastest](https://github.com/jaxernst/lasso-rpc/blob/v0.10.0/lib/lasso/core/selection/strategies/fastest.ex),
+[BalancedFast](https://github.com/jaxernst/lasso-rpc/blob/v0.10.0/lib/lasso/core/selection/strategies/balanced_fast.ex),
+and [routing evidence](https://github.com/jaxernst/lasso-rpc/blob/v0.10.0/lib/lasso/core/routing_evidence.ex).

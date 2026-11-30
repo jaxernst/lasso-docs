@@ -60,15 +60,29 @@ parameter all need the moving head; a numeric selector needs that block;
 block hash, `earliest`, `safe`, `finalized`, `pending`, writes and
 subscriptions need nothing.
 
-Each route's latest HTTP and WebSocket head observation is compared with the
-highest fresh observation across the profile, less an agreement band — the
-blocks the chain produces in two seconds at its `block_time_ms`, bounded
-between 1 and 20 blocks, crediting the blocks a route could have produced
-since its own observation. A route proven short of that target, or one
-reporting the agreed height on a different block hash, is deferred behind the
-others in its health tier. Deferral never excludes a route: when every
-current route fails or lacks the method, a lagging one still serves, and a
-route a few blocks behind still serves historical reads. `selection.max_lag_blocks`
+Background head observations run in rounds: once per head interval, every
+upstream on a chain is asked for its head in the same tick. An upstream fed by
+a live `newHeads` subscription answers with its latest head; any other is
+polled over HTTP. The round's mark is the highest height among the upstreams
+the profile observes; with three or more, a height more than the agreement
+band above their lower median is an outlier and can't be the mark. A route's
+lag is the mark less its own height, credited with the whole blocks its
+`block_time_ms` fits between its answer and the mark's. The agreement band is
+the blocks the chain produces in two seconds at its `block_time_ms`, from 1 to
+20. A route whose lag exceeds the band is deferred behind the others in its
+health tier until a later round measures it within the band. An upstream's
+HTTP and WebSocket routes share its verdict, and client head reads between
+rounds don't change it.
+
+A round judges a profile only when at least two of its upstreams answered. A
+profile with fewer than two observed upstreams on a chain, or with background
+observations off, gets no lag verdict, so its moving-head reads keep strategy
+order. Changing a profile's upstreams or `block_time_ms` clears its lags until
+a new round measures them. A read at a fixed block defers a route whose fresh
+observation stays short of that block, and a route reporting the agreed height
+on a different block hash is deferred the same way. Deferral never excludes a
+route: when every current route fails or lacks the method, a lagging one still
+serves, and a route a few blocks behind still serves historical reads. `selection.max_lag_blocks`
 was removed in v0.9.0 in favor of this automatic, per-chain behavior; a
 profile that still sets it keeps loading, but the field has no effect.
 
@@ -78,8 +92,11 @@ The probe coordinator checks upstream HTTP identity and health separately from
 block-height polling. Its 200 ms tick schedules work; it does not probe every
 provider five times per second. The effective provider cadence follows the
 shortest positive identity interval requested by enabled references, with
-failure backoff and jitter. `chain_identity_interval_ms` can disable identity
-probing without disabling head observations. A matching `eth_chainId` probe can restore an HTTP
+failure backoff and jitter. Identity checks run every 30 minutes by default;
+`chain_identity_interval_ms` sets another interval or disables them without
+disabling head observations. A routed request that times out still schedules
+a probe of its upstream, so a hung upstream leaves rotation without waiting
+for the identity interval. A matching `eth_chainId` probe can restore an HTTP
 endpoint previously rejected for an identity mismatch. See [Provider selection](/concepts/provider-selection)
 for the remaining admission checks.
 
@@ -93,8 +110,8 @@ for the remaining admission checks.
 - Verify a representative upstream-backed request; a healthy application
   endpoint does not prove that every provider is usable.
 
-The released [block-sync worker](https://github.com/jaxernst/lasso-rpc/blob/v0.9.0/lib/lasso/core/block_sync/worker.ex),
-[registry](https://github.com/jaxernst/lasso-rpc/blob/v0.9.0/lib/lasso/core/block_sync/registry.ex),
-[head suitability](https://github.com/jaxernst/lasso-rpc/blob/v0.9.0/lib/lasso/core/selection/head_suitability.ex),
-and [probe coordinator](https://github.com/jaxernst/lasso-rpc/blob/v0.9.0/lib/lasso/providers/probe_coordinator.ex)
-are the implementation references for v0.9.0.
+The released [block-sync worker](https://github.com/jaxernst/lasso-rpc/blob/v0.10.0/lib/lasso/core/block_sync/worker.ex),
+[registry](https://github.com/jaxernst/lasso-rpc/blob/v0.10.0/lib/lasso/core/block_sync/registry.ex),
+[head suitability](https://github.com/jaxernst/lasso-rpc/blob/v0.10.0/lib/lasso/core/selection/head_suitability.ex),
+and [probe coordinator](https://github.com/jaxernst/lasso-rpc/blob/v0.10.0/lib/lasso/providers/probe_coordinator.ex)
+are the implementation references for v0.10.0.

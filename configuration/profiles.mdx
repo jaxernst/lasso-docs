@@ -20,7 +20,6 @@ chains:
     block_time_ms: 12000
 
     monitoring:
-      probe_interval_ms: 12000
       lag_alert_threshold_blocks: 5
 
     selection:
@@ -58,12 +57,12 @@ Controls probe frequency and the dashboard lag status threshold. Shared upstream
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
-| `probe_interval_ms` | integer | 12000 | Health check polling interval. Set to ~1x block time for L1, ~2.5x for L2 |
+| `probe_interval_ms` | integer | `max(2 * block_time_ms, 5000)`, or 12000 without `block_time_ms` | Fallback for the HTTP head-poll interval |
 | `lag_alert_threshold_blocks` | integer | 3 | Dashboard lag status threshold; this setting does not emit lag warning logs |
 | `background_observations` | boolean | true | Enable periodic heads, chain identity and configured head feeds; client requests remain independent |
-| `http_heads_interval_ms` | integer | `probe_interval_ms` | Normal HTTP head interval; `0` disables polling |
+| `http_heads_interval_ms` | integer | `probe_interval_ms` | Normal HTTP head interval; `0` disables polling. A chain polls its upstreams together in one round at the shortest interval they request |
 | `http_backup_interval_ms` | integer | 3 × normal interval | HTTP head interval while WebSocket head evidence is fresh; `0` disables backup polling |
-| `chain_identity_interval_ms` | integer | `probe_interval_ms` | HTTP identity probe interval; `0` disables periodic identity checks |
+| `chain_identity_interval_ms` | integer | 1800000 (30 min) | HTTP `eth_chainId` probe interval; `0` disables periodic identity checks. A routed request that times out still schedules a probe of its upstream |
 | `evidence_freshness_ms` | integer | 30,000–60,000 from block time | Retained head evidence freshness |
 | `subscribe_new_heads` | boolean | WebSocket setting | Automatic head observation override |
 
@@ -98,8 +97,8 @@ send, the request fails rather than reaching a read provider. Set `fallback`
 to `read_providers` to add an explicit second phase over the chain's other
 providers once the transaction providers are exhausted, within the same
 deadline and dispatch budget; the two sides are never ranked together. See
-the [transaction providers configuration](https://github.com/jaxernst/lasso-rpc/blob/v0.9.0/docs/CONFIGURATION.md#transaction-providers)
-and [routing behavior](https://github.com/jaxernst/lasso-rpc/blob/v0.9.0/docs/ROUTING.md#transaction-providers)
+the [transaction providers configuration](https://github.com/jaxernst/lasso-rpc/blob/v0.10.0/docs/CONFIGURATION.md#transaction-providers)
+and [routing behavior](https://github.com/jaxernst/lasso-rpc/blob/v0.10.0/docs/ROUTING.md#transaction-providers)
 for the full contract, including the private-send example profile.
 
 ### WebSocket

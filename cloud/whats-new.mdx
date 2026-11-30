@@ -9,7 +9,33 @@ explains it. To check what's serving right now, read `source_sha` from
 [`/api/health`](https://lasso.sh/api/health). RPC Core releases have their own
 notes on [GitHub](https://github.com/jaxernst/lasso-rpc/releases).
 
-<Update label="November 25, 2026" description="Release 327" tags={["Custom profiles", "Transactions", "Reliability"]}>
+<Update label="November 27, 2026, second release" description="Release 331" tags={["eth_getLogs", "Reliability"]}>
+
+- **Measured `eth_getLogs` ranges are published.** [`llms.txt`](https://lasso.sh/llms.txt)
+  and the agent skill now carry a table of the widest range each chain and
+  profile served for sparse, medium and dense filters, so an indexer can size
+  its first request.
+  [RPC method behavior](/cloud/rpc-behavior#historical-state-and-logs)
+- Missing-block failover reliability improvements.
+
+</Update>
+
+<Update label="November 27, 2026" description="Release 330" tags={["Reliability"]}>
+
+- Streams, rate-limit and retry classification reliability improvements.
+
+</Update>
+
+<Update label="November 26, 2026, second release" description="Release 329" tags={["WebSocket"]}>
+
+- **WebSocket requests use each method's own deadline.** A method with a
+  longer budget, such as a wide `eth_getLogs`, can now finish over WebSocket
+  the same way it does over HTTP.
+  [RPC method behavior](/cloud/rpc-behavior)
+
+</Update>
+
+<Update label="November 26, 2026" description="Release 328" tags={["Custom profiles", "Transactions", "Reliability"]}>
 
 - **Custom profiles split wide `eth_getLogs` ranges by default.** A profile
   document that omits `log_ranges` now serves a range wider than any provider
@@ -29,7 +55,7 @@ notes on [GitHub](https://github.com/jaxernst/lasso-rpc/releases).
 
 </Update>
 
-<Update label="November 24, 2026" description="Release 326" tags={["Dashboard", "Reliability"]}>
+<Update label="November 24, 2026" description="Release 327" tags={["Dashboard", "Reliability"]}>
 
 - **Provider evidence shows load-balanced deferrals and head lag.** The
   dashboard's provider evidence panel adds a **Load share** row while

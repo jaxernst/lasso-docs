@@ -22,20 +22,28 @@ eligible. The check covers HTTP endpoints only.
 
 ## Signed transaction submission
 
-Without a chain `transactions` block, `eth_sendRawTransaction` receives one
-upstream dispatch, and Lasso does not retry or fan out after dispatch. A lost response may mean the upstream accepted the
-transaction. Clients remain responsible for signing, nonce management,
-replacement, transaction-hash reconciliation, receipts, and finality.
+A registered send such as `eth_sendRawTransaction` makes up to three sends of
+the same signed bytes to distinct upstreams, one at a time, within the request
+deadline. `eth_sendRawTransaction` stops at a known transaction or a sender
+fault such as a nonce, funds, signature, encoding or gas-limit error; every
+other rejection fails over, including rate limits, timeouts, 5xx and
+replacement underpricing. A rate-limit or quota refusal and a `-32601` don't
+use up one of the three sends. Before returning an error, Lasso looks the hash
+up with `eth_getTransactionByHash` on the upstream that answered last and on
+each earlier one that may have broadcast the bytes, and returns the hash when
+one finds it. When an earlier send may have broadcast and no lookup finds the
+hash in time, it returns `-32000` instead of the last rejection: check the hash
+for a receipt before resending. Clients remain responsible for signing, nonce
+management, replacement, receipts, and finality.
 
 Relay-native submission methods, bundle methods, simulations of signed
 transactions, and any other method whose params carry signed transaction
 bytes are classified the same way and also run once. A chain's
 [`transactions` configuration](/configuration/profiles#transaction-providers)
-restricts sends to the providers it names. Registered send methods may
-then resend the same bytes to another of those providers, up to three dispatches
-within the request deadline; a method classified only by its signed bytes still
-runs once. Profiles without the block keep ordinary one-dispatch routing. Opt-in metadata reports the
-chosen [execution class](https://github.com/jaxernst/lasso-rpc/blob/v0.9.0/docs/RPC_STANDARDS.md#execution-classes)
+restricts registered sends to the providers it names, then to the read
+providers once those are exhausted when it sets `fallback: read_providers`. A
+method classified only by its signed bytes runs once. Opt-in metadata reports the
+chosen [execution class](https://github.com/jaxernst/lasso-rpc/blob/v0.10.0/docs/RPC_STANDARDS.md#execution-classes)
 as `execution_safety` and how it was decided as `classified_by`.
 
 ## Node-local methods

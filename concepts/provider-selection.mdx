@@ -28,9 +28,10 @@ non-retriable [`archive_required`](/api/error-codes#core-routing-exhaustion)
 error without contacting an upstream. An `archival: true` flag is configuration,
 not measured proof of state, receipts, logs or every selector shape.
 
-A route behind the chain's freshest observed head is deferred, not excluded,
-for requests that need the moving head; its need comes from the request's own
-parameters, and the deferral band scales with `block_time_ms`. See
+A route that background head rounds measure behind the other upstreams is
+deferred, not excluded, for requests that need the moving head; its need comes
+from the request's own parameters, and the deferral band scales with
+`block_time_ms`. See
 [Head freshness](/advanced/block-sync#head-freshness) for the full rule.
 Unknown or stale evidence must not be interpreted as verified head agreement.
 See [block regression protection](/advanced/block-continuity) for the separate
@@ -62,8 +63,8 @@ chains:
 
 `selection` belongs under the chain. The profile body accepts only the `chains`
 mapping. A `routing.method_overrides` block is not supported. See the released
-[file schema](https://github.com/jaxernst/lasso-rpc/blob/v0.9.0/lib/lasso/config/file_schema.ex)
-and [configuration reference](https://github.com/jaxernst/lasso-rpc/blob/v0.9.0/docs/CONFIGURATION.md#provider-capabilities).
+[file schema](https://github.com/jaxernst/lasso-rpc/blob/v0.10.0/lib/lasso/config/file_schema.ex)
+and [configuration reference](https://github.com/jaxernst/lasso-rpc/blob/v0.10.0/docs/CONFIGURATION.md#provider-capabilities).
 
 ## Strategy ranking
 
@@ -71,7 +72,7 @@ and [configuration reference](https://github.com/jaxernst/lasso-rpc/blob/v0.9.0/
 randomized load balancing with a bounded distinct-instance first pass for
 replay-safe calls, recent reliability-qualified latency, relative latency weights,
 or configured priority. Fastest and balanced-fast use recent local routing
-evidence, not lifetime dashboard averages or an implicit exploration floor.
+evidence, not lifetime dashboard averages.
 
 ## Health tiering
 

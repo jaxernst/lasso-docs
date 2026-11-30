@@ -72,10 +72,11 @@ Check its result before shifting application traffic.
 
 ## Exercise each route
 
-Send an upstream-backed read through each chain. `fastest` ranks providers by
-recent qualified latency from client requests, per transport and kind of
-request (basic reads, state, logs, trace, transactions, subscriptions); the
-default route is `load-balanced`. Either can pick a different provider from one
+Send an upstream-backed read through each chain. `fastest` sends nearly every
+request to the provider with the lowest recent latency from client requests, per
+transport and kind of request (basic reads, state, logs, trace, transactions,
+subscriptions); the default route is `balanced-fast`, which spreads load while
+favoring the quickest. Either can pick a different provider from one
 request to the next.
 
 ```bash
