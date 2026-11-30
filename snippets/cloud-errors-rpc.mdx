@@ -11,6 +11,7 @@
 | `log_range_limit` | 200 | No | Reduce the eth_getLogs block range and retry. |
 | `method_not_found` | 200 | No | Use a method Lasso serves; see /agent.json. |
 | `provider_error` | 200 | Varies | Check whether the request was applied, such as whether a transaction landed, before sending it again. |
+| `rate_limit` | 200 | Varies | Check whether the request was applied, such as whether a transaction landed, before sending it again. |
 | `timeout` | 200 | Varies | Check whether the request was applied, such as whether a transaction landed, before sending it again. |
 | `batch_too_large` | 400 | No | Send at most 50 items per batch. |
 | `empty_batch` | 400 | No | Send at least one JSON-RPC request. |
