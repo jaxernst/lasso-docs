@@ -9,6 +9,19 @@ explains it. To check what's serving right now, read `source_sha` from
 [`/api/health`](https://lasso.sh/api/health). RPC Core releases have their own
 notes on [GitHub](https://github.com/jaxernst/lasso-rpc/releases).
 
+<Update label="November 30, 2026" description="Release 335" tags={["Custom profiles", "Reliability"]}>
+
+- **Route specific requests to specific providers.** Set chain `routes` and
+  provider `role: "reserved"` on a Custom profile to keep one kind of
+  request — a JSON-RPC method or every signed-transaction send — inside
+  providers you choose; a reserved provider serves only the routes that name
+  it. The YAML export carries `routes` and `role` to self-hosted RPC Core
+  v0.12.0 or later.
+  [Custom profiles](/cloud/custom-profiles#the-document)
+- Routing and transaction-dispatch reliability improvements.
+
+</Update>
+
 <Update label="November 29, 2026, second release" description="Release 334" tags={["Custom profiles", "Reliability"]}>
 
 - **Declare a provider's history depth per resource.** A Custom provider's

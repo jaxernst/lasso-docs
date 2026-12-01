@@ -525,8 +525,26 @@ explicit `heads` mode keeps the head work it asks for.
 
 Omitting a provider removes it; omitting a provider's `url` keeps the stored
 one. Omitted `heads` in a whole replacement resets that provider to passive.
-A document that sets chain `routes`, a provider `role` or `transactions` returns 422
-`invalid_config` with the field's path in `details`; remove that field and retry. Caller headers
+**Narrow providers** with chain `routes` and provider `role`. `role: "reserved"`
+takes a provider out of the chain's general pool, so it serves only routes that
+name it. A route is keyed by a JSON-RPC method name or `sends` (every
+signed-transaction submission), and is `{"only": [names]}` or
+`{"prefer": [names]}`, tried in the order written; `prefer` then uses the pool.
+A method's route beats `sends`. A private relay:
+
+```json
+{"chains":{"base":{
+  "routes":{"sends":{"only":["base-relay"]}},
+  "providers":[
+    {"name":"base-relay","url":"<relay URL>","role":"reserved"},
+    {"name":"base-primary","url":"<provider URL>"}]}}}
+```
+
+A malformed route or role returns 422 `invalid_config` with the field's path in
+`details`, such as `chains.base.routes.sends.only`. The retired `transactions`
+block is refused by name. GET and the dry run list `route_gaps`: a routed
+provider that is off or refuses the route's requests, and a reserved provider no
+route names; those requests fail closed. Caller headers
 such as `X-Flashbots-Signature` are not forwarded. Only `eth_sendRawTransaction`
 gets a post-error hash lookup.
 
@@ -539,8 +557,10 @@ sliced.
 `Accept: application/yaml` exports compatible head policies for self-hosted Lasso RPC
 Core. A provider with `heads: standby` exports with Core subscription settings and a
 comment: the first standby provider subscribes when no provider on the chain is live.
-Turned-off providers are left out and listed in the header comment, and `log_ranges` is
-left out because Core does not read it yet. A provider's `limits.history_from` exports as
+Providers Lasso Cloud doesn't serve (turned off, unverified or serving no data) are left out and listed in the header comment, and `log_ranges` is
+left out because Core does not read it yet. Chain `routes` and provider `role` export as
+written and need Lasso RPC Core v0.12.0 or later; a chain with `route_gaps` can't export,
+because Core refuses to load them. A provider's `limits.history_from` exports as
 Core's `archival: false` with the chain's `selection.archival_threshold`, plus
 `max_block_age` for a shallower state age. Core enforces exported history depth for
 block-number reads only. When a chain holds a setting Core can't read, the export returns

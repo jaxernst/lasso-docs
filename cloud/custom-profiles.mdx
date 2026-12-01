@@ -54,6 +54,8 @@ other field is optional:
 | `log_ranges`: `split` (default) or `single` | profile | A wide `eth_getLogs` range should go whole to one provider instead of serving as block-range slices across the chain's providers, returned as one response |
 | `limits`: `history_from`, `logs_span`, `methods_blocked` | provider | You know a limit Lasso hasn't learned, such as your plan's log-span cap or history depth |
 | `request_budget`: `{requests_per_second, burst}` | provider | Your plan caps requests per second; a provider out of budget is skipped and the request goes to another provider |
+| `routes` | chain | Route one kind of request to specific providers, such as signed transactions to a private relay |
+| `role: reserved` | provider | Take this provider out of the chain's general pool so it serves only the routes that name it |
 
 Chains are keyed by name or decimal ID. The live field list, limits and
 workload recipes are in the
@@ -67,10 +69,29 @@ older request to that provider. `request_budget.requests_per_second` takes a
 number from one request a day (`0.0000116`) to 1,000,000, such as `5` or
 `0.0833`; `burst` defaults to it rounded up. Each Lasso node enforces it.
 
-A document that sets chain `routes`, a provider `role` or `transactions`
-returns 422 `invalid_config` with the field's path in `details`; remove it and
-retry. Custom profiles don't yet restrict signed-transaction sends to specific
-providers; run [self-hosted RPC Core](/guides/private-sends) for that today.
+Set chain `routes` and provider `role: "reserved"` to route specific requests
+to specific providers. A reserved provider serves only the routes that name
+it; every other provider stays in the chain's general pool. A route is keyed
+by a JSON-RPC method name or `sends` (every signed-transaction submission),
+and is `{"only": [names]}` or `{"prefer": [names]}`, tried in the order
+written; `prefer` then falls back to the pool. A method's own route beats
+`sends`. A private relay:
+
+```json
+{"chains": {"base": {
+  "routes": {"sends": {"only": ["base-relay"]}},
+  "providers": [
+    {"name": "base-relay", "url": "https://relay.example.com", "role": "reserved"},
+    {"name": "base-primary", "url": "https://primary.example.com"}
+  ]
+}}}
+```
+
+A malformed route or role returns 422 `invalid_config` with the field's path
+in `details`; the retired `transactions` field is refused by name. `GET` and
+the dry run list `route_gaps`: a routed provider that's off or refuses the
+route's requests, and a reserved provider no route names; those requests fail
+closed until you fix the route.
 
 Editing rules:
 
@@ -249,7 +270,7 @@ instead; it works without protection.
 | Call | Result |
 |---|---|
 | `GET /api/v1/profiles`, `GET /api/v1/profiles/{slug}` | Document, revision, provider status and knowledge; URLs and header values are never returned |
-| `GET /api/v1/profiles/{slug}` with `Accept: application/yaml` | A Lasso RPC Core YAML file with secrets replaced by environment references. A `standby` provider exports with a comment: it subscribes as Core's own fallback only when no provider on the chain is live. A turned-off provider is left out and named in the header comment. A provider's `limits.history_from` exports as Core's `archival: false` with the chain's `selection.archival_threshold`, plus `max_block_age` for a shallower state age. Returns 422 `invalid_config` with a setting's path when a chain holds a setting the supported Core release can't read, or when a `history_from` can't be exported: give every history resource one age (a shallower `state` age is allowed), use the same age on every age-limited provider of a chain, and replace any `{block: N}` depth with an age |
+| `GET /api/v1/profiles/{slug}` with `Accept: application/yaml` | A Lasso RPC Core YAML file with secrets replaced by environment references. A `standby` provider exports with a comment: it subscribes as Core's own fallback only when no provider on the chain is live. A provider Lasso Cloud doesn't serve (turned off, unverified or serving no data) is left out and named in the header comment. Chain `routes` and provider `role` export as written for RPC Core v0.12.0 or later; a chain with `route_gaps` can't export, because Core refuses to load them. A provider's `limits.history_from` exports as Core's `archival: false` with the chain's `selection.archival_threshold`, plus `max_block_age` for a shallower state age. Returns 422 `invalid_config` with a setting's path when a chain holds a setting the supported Core release can't read, or when a `history_from` can't be exported: give every history resource one age (a shallower `state` age is allowed), use the same age on every age-limited provider of a chain, and replace any `{block: N}` depth with an age |
 | `DELETE /api/v1/profiles/{slug}` | Removes the profile with its providers and revisions ([what deletion removes](/cloud/data-handling#how-lasso-holds-your-provider-credentials)); URLs naming it serve as `premium` with `x-lasso-fallback: profile` |
 
 ## Limits
