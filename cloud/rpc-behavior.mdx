@@ -14,7 +14,7 @@ Transaction dispatch differs between the hosted service and self-hosted engine:
 | Product | `eth_sendRawTransaction` dispatch |
 |---|---|
 | Lasso Cloud | Same signed bytes to the next provider, within an allowance of three sends; sender faults stop retries. A final hash lookup can recover an accepted transaction. |
-| RPC Core | One upstream dispatch; with a chain's [transaction providers](/configuration/profiles#transaction-providers), the same bytes to up to three of them in turn. Reconcile an uncertain result by hash. |
+| RPC Core | One upstream dispatch; with a chain's [`sends` route](/configuration/profiles#routes-and-reserved-providers), the same bytes to up to three allowed providers in turn. Reconcile an uncertain result by hash. |
 
 | Workload | Failover | What your app owns |
 |---|---|---|

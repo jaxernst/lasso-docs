@@ -83,13 +83,17 @@ provider for basic reads, not for `eth_getBalance` or `eth_getLogs`. Lasso's own
 background requests can seed order within a kind but never qualify client
 traffic.
 
-One unproven provider per request, with no latency evidence or only stale
-evidence, competes at 1/8 of the quickest's weight. Against one measured
-provider, an untried one gets about one first pick in nine until it has a
-sample, so a slow first winner can't hold a kind of request and a provider that
-slows down is measured again. Providers with unreliable evidence (three
-consecutive failures, or a recent success probability below 0.75) order after
-the others. Lifetime dashboard averages are not the routing score.
+Ranking is on mean latency with timeouts counted at the time they took, so a
+provider that answers quickly but sometimes hangs until the attempt times out
+ranks behind one that always answers more slowly. Errors that return without a
+timeout, and rate limits, leave the mean alone. A provider with no current
+latency evidence, none yet or only expired evidence, ranks after every measured
+provider; a [stale-route hedge](#stale-route-hedge) measures it instead of a
+client read, so a slow first winner can't hold a kind of request and a
+provider that recovers earns its traffic back. Providers with unreliable
+evidence (three consecutive failures, or a recent success probability below
+0.75) order after the others. Lifetime dashboard averages are not the routing
+score.
 
 ## Balanced fast
 
@@ -103,25 +107,29 @@ weight = (best_mean / candidate_mean)^beta
 ordering key = -log(U) / weight
 ```
 
-Lower ordering keys come first. Reliability determines qualification; it is not
-a multiplier in this formula. There is no latency floor or weight floor.
-Reliable channels order in groups: (1) the weighted permutation of channels
-with current latency evidence, plus one unproven channel (no latency evidence,
-or only evidence that has gone stale) chosen at random and weighted like the
-quickest, so it earns a sample instead of being starved and an expired channel
-is retried rather than left last; (2) the remaining unproven channels; (3)
-unreliable channels (three
-consecutive failures, or a recent success probability below 0.75), ordered
-among themselves the same way. At most one unproven channel ranks ahead of
-measured ones; health tiering runs afterward and can still move a measured
-channel with a half-open circuit behind unproven ones.
+Lower ordering keys come first. The mean covers successes and timeouts, each
+at the time it took, so a timeout counts the wait it spent before failing
+over; errors that return without a timeout, rate limits and neutral answers
+leave it alone, so failing fast can't lower a channel's mean. Reliability
+determines qualification; it is not a multiplier in this formula. There is no
+latency floor or weight floor. Reliable channels order in groups: (1) the
+weighted permutation of channels with current latency evidence; (2) the
+channels without it, none yet or only expired evidence, shuffled; (3)
+unreliable channels (three consecutive failures, or a recent success
+probability below 0.75), ordered among themselves the same way. None without
+current latency evidence ranks ahead of one with it; health tiering runs
+afterward and can still move a measured channel with a half-open circuit
+behind unmeasured ones. A [stale-route hedge](#stale-route-hedge) measures the
+unmeasured ones.
 
 A channel's evidence expires for ranking five minutes after its last
-comparable observation. Each consecutive client failure after the first doubles
-that lifetime, up to an hour, and a success resets it, so a channel that never
-answers is re-sampled a few times a day instead of every five minutes. If nothing qualifies,
-available recent latency priors still order the fallback group; a wholly
-unmeasured group is shuffled uniformly.
+comparable observation, and the next observation starts a new estimate rather
+than blending into the expired one. Once a channel's client evidence has
+expired, ranking uses its current system evidence (from head polls) in the
+family, and otherwise ranks it with the unmeasured channels until a hedge
+measures it. System evidence can order channels but never qualifies one for
+client traffic. If nothing qualifies, available recent latency priors still
+order the fallback group; a wholly unmeasured group is shuffled uniformly.
 
 The latency exponent is `BALANCED_FAST_BETA`, a positive number with default
 `3.0`; higher values favor low latency more strongly:
@@ -129,6 +137,27 @@ The latency exponent is `BALANCED_FAST_BETA`, a positive number with default
 ```bash
 export BALANCED_FAST_BETA=3.0
 ```
+
+### Stale-route hedge
+
+Client reads go to measured channels, so a channel without current latency
+evidence in the family is measured by a hedge instead. When a replay-safe
+client read's first pick has current latency evidence, Lasso may send a copy
+of the read to one reliable channel that has none, picked at random. The
+hedge is a system request pinned to that channel; starting it never waits on
+another process, so it never delays the client read, and the hedge's own
+answer is never returned to the client. The hedge's outcome becomes the
+channel's system evidence for the read's family, which ranks client reads
+until client evidence replaces it.
+
+A hedge only reaches a channel the client's profile includes, takes at most
+one attempt per channel, family and transport every five minutes on each
+node, and passes the channel's circuit and rate-limit gates like a first
+attempt. Lasso skips hedging for a trace or debug method, a subscription, a
+logs read outside a known span, a channel with current unreliable evidence,
+and a provider that declares a `request_budget` (its sends are scarce, so it
+takes no hedges). Hedges are system requests: they stay out of client-facing
+usage counts, and `Lasso.Diagnostics.hedges/2` reports them per channel.
 
 ## Priority
 
@@ -184,7 +213,7 @@ may fail over are defined in
 [provider selection](/concepts/provider-selection#execution-and-failover) and
 the [method contract](/api/supported-methods).
 
-This contract is grounded in the released [routing guide](https://github.com/jaxernst/lasso-rpc/blob/v0.11.0/docs/ROUTING.md),
-[Fastest](https://github.com/jaxernst/lasso-rpc/blob/v0.11.0/lib/lasso/core/selection/strategies/fastest.ex),
-[BalancedFast](https://github.com/jaxernst/lasso-rpc/blob/v0.11.0/lib/lasso/core/selection/strategies/balanced_fast.ex)
-and [execution envelope](https://github.com/jaxernst/lasso-rpc/blob/v0.11.0/lib/lasso/core/request/execution_envelope.ex).
+This contract is grounded in the released [routing guide](https://github.com/jaxernst/lasso-rpc/blob/v0.12.0/docs/ROUTING.md),
+[Fastest](https://github.com/jaxernst/lasso-rpc/blob/v0.12.0/lib/lasso/core/selection/strategies/fastest.ex),
+[BalancedFast](https://github.com/jaxernst/lasso-rpc/blob/v0.12.0/lib/lasso/core/selection/strategies/balanced_fast.ex)
+and [execution envelope](https://github.com/jaxernst/lasso-rpc/blob/v0.12.0/lib/lasso/core/request/execution_envelope.ex).

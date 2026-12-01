@@ -16,7 +16,7 @@ Docker Compose and OpenSSL.
 
 ```bash
 mkdir lasso && cd lasso
-curl --fail --location https://github.com/jaxernst/lasso-rpc/releases/download/v0.11.0/compose.yml --output compose.yml
+curl --fail --location https://github.com/jaxernst/lasso-rpc/releases/download/v0.12.0/compose.yml --output compose.yml
 (umask 077; printf 'SECRET_KEY_BASE=%s\nRELEASE_COOKIE=%s\n' "$(openssl rand -hex 64)" "$(openssl rand -hex 32)" > .env)
 docker compose up -d --wait
 ```
@@ -69,19 +69,22 @@ WebSocket routes take the same segments under `/ws/rpc/`.
 
 ## 5. Keep sends private
 
-To keep signed transactions out of the public mempool, name the providers that
-may receive them on a chain in your profile:
+To keep signed transactions out of the public mempool, route sends to reserved
+providers on a chain in your profile:
 
 ```yaml
-transactions:
-  providers: [relay_a]
-  fallback: none
+routes:
+  sends: {only: [relay_a]}
+providers:
+  - id: relay_a
+    role: reserved
 ```
 
-Reads stay on the chain's other providers, and a send fails rather than reaching
-them unless you set `fallback: read_providers`. Those relays and their builders
-still see each transaction, and read providers see the calldata of any `eth_call`
-or `eth_estimateGas`. [Private sends](/guides/private-sends) has the full setup.
+Reads stay on the chain's general pool, and a send fails rather than reaching
+it unless you set `prefer` in place of `only`. The relay and its builders
+still see each transaction, and general-pool providers see the calldata of any
+`eth_call` or `eth_estimateGas`. [Private sends](/guides/private-sends) has the
+full setup.
 
 ## Next
 

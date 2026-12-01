@@ -3,7 +3,7 @@ title: Docker deployment
 description: Run, verify, configure, upgrade, and roll back the public RPC Core image.
 ---
 
-The example below installs the v0.11.0 container. Its image digest and
+The example below installs the v0.12.0 container. Its image digest and
 verification reports are on [versions and evidence](/releases-and-availability).
 
 The primary distribution is `ghcr.io/jaxernst/lasso-rpc`, with native Linux AMD64
@@ -12,7 +12,7 @@ requires Docker Compose and OpenSSL for generating local secrets:
 
 ```bash
 mkdir lasso && cd lasso
-curl --fail --location https://github.com/jaxernst/lasso-rpc/releases/download/v0.11.0/compose.yml --output compose.yml
+curl --fail --location https://github.com/jaxernst/lasso-rpc/releases/download/v0.12.0/compose.yml --output compose.yml
 (umask 077; printf 'SECRET_KEY_BASE=%s\nRELEASE_COOKIE=%s\n' "$(openssl rand -hex 64)" "$(openssl rand -hex 32)" > .env)
 docker compose up -d --wait
 curl --fail http://localhost:4000/api/health
@@ -56,7 +56,7 @@ gh attestation verify oci://ghcr.io/jaxernst/lasso-rpc@sha256:DIGEST \
 The signed attestation identifies the publication workflow. Platform BuildKit
 provenance records the pinned public source used for the build; the index also
 contains SBOMs. Source and publication-tooling revisions are recorded separately
-in `container-release.json`. See [Releasing](https://github.com/jaxernst/lasso-rpc/blob/v0.11.0/docs/RELEASING.md) for the verification
+in `container-release.json`. See [Releasing](https://github.com/jaxernst/lasso-rpc/blob/v0.12.0/docs/RELEASING.md) for the verification
 scope, first-publication access setup, and retry behavior.
 
 #### Custom profiles and credentials
@@ -91,7 +91,7 @@ Edit the YAML in `profiles/`, retaining a valid `public.yml`. Additional profile
 need matching filenames and frontmatter slugs: a profile with `slug: my-app` must
 be saved as `my-app.yml`. Lasso loads a profile only from a file named
 `<slug>.yml`; a file under any other name, such as `my-app.yaml`, is not loaded.
-See [Configuration](https://github.com/jaxernst/lasso-rpc/blob/v0.11.0/docs/CONFIGURATION.md)
+See [Configuration](https://github.com/jaxernst/lasso-rpc/blob/v0.12.0/docs/CONFIGURATION.md)
 for supported settings. Files must be readable by UID 10001 and directories
 traversable by that UID; host directories used for writable history must also be
 writable by UID 10001. Keep credential values in `.env` and reference them as
@@ -151,6 +151,20 @@ and reloading; application-side configuration saves need a writable mount.
    format, restore the matching backup according to its compatibility notes.
 
 Do not run `down --volumes` as an upgrade step.
+
+Upgrading from v0.11.0 to v0.12.0 needs a profile change only if you declared
+a chain `transactions` block: it fails to load. Rewrite it as a `sends`
+[route](/configuration/profiles#routes-and-reserved-providers) with
+`role: reserved` on each listed provider; `fallback: read_providers` becomes
+`prefer` in place of `only`. A `request_budget.burst` above 1,000,000, which
+used to be accepted, now fails the load too. A container deployment that
+writes no `transactions` block upgrades with the new image alone. Expect
+traffic to move: `fastest` and `balanced-fast` now rank upstreams on mean
+latency with timeouts counted, so one that answers quickly but sometimes
+hangs until timeout ranks behind a slower upstream that always answers; an
+upstream without current latency evidence is measured by a background hedge
+instead of a client read; and the send and bundle methods join the
+`mempool` capability category.
 
 Upgrading from v0.10.0 to v0.11.0 needs no configuration changes; the
 container upgrades with the new image alone. Learned historical depth is
@@ -216,9 +230,8 @@ From v0.8.1 through v0.8.5, also check these changes:
 For upgrades from v0.7.x, also review the v0.8.0 changes:
 
 - A profile without a `transactions` block keeps ordinary routing for
-  `eth_sendRawTransaction`; the new
-  [transaction providers](/configuration/profiles#transaction-providers)
-  block is opt-in.
+  `eth_sendRawTransaction`; the new transaction-providers block was opt-in.
+  v0.12.0 replaces it with [routes and reserved providers](/configuration/profiles#routes-and-reserved-providers).
 - Opt-in `execution_safety` metadata now has four values: `replay_safe`,
   `raw_transaction_broadcast`, `subscription` and `unknown`. Update anything
   that matched on removed values.

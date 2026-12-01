@@ -30,6 +30,7 @@ providers:
 | `ws_url` | string | No | WebSocket RPC endpoint URL. Required for subscriptions |
 | `archival` | boolean | No | Whether this provider serves historical data (default: true) |
 | `subscribe_new_heads` | boolean | No | Override chain-level `subscribe_new_heads` for this provider |
+| `role` | string | No | `reserved` takes this provider out of the chain's general pool; it serves only the [routes](/configuration/profiles#routes-and-reserved-providers) that name it |
 | `request_budget` | map | No | Cap on what each node sends this upstream: `requests_per_second` and an optional `burst` (see [outbound request budget](#outbound-request-budget)) |
 | `background_observations` | boolean | No | Disable this reference's periodic observations without disabling client routing |
 | `observation_overrides` | map | No | Sparse overrides for background observations, automatic head feeds, HTTP head and backup intervals, and chain identity intervals |
@@ -56,9 +57,20 @@ providers:
       burst: 20
 ```
 
-Both values are positive integers. The budget starts full at `burst` requests and
-refills at `requests_per_second`; omit `burst` to allow one second's worth.
-Without `request_budget`, Lasso sends as much as traffic needs.
+`requests_per_second` is a number from 1/86400 (one request a day) to
+1,000,000, such as `5` or `0.0833` (one request every 12 s); `burst` is an
+integer from 1 to 1,000,000 and defaults to the rate rounded up. A value
+outside these bounds fails the load or reload with an error naming the
+field. The budget starts full at `burst` requests and refills continuously
+at `requests_per_second`; a request needs one whole token. Without
+`request_budget`, Lasso sends as much as traffic needs.
+
+A provider whose own budget is below one request per second gets no
+periodic head polls, chain-identity probes or `newHeads` observation by
+default, since a head poll every 12 s alone would spend a five-a-minute
+budget and leave nothing for client requests. See
+[small request budgets](#small-request-budgets) to bring background work
+back.
 
 Every outbound JSON-RPC request to that upstream costs one: client requests,
 retries and fallbacks, WebSocket calls and subscribe or unsubscribe frames, and
@@ -82,6 +94,33 @@ When the budget is spent:
 The dashboard's provider details show this node's budget and its admitted and
 refused totals. Reloading an unchanged budget keeps its state; a changed budget
 or a node restart starts a full one.
+
+### Small request budgets
+
+A reference whose own `request_budget` declares `requests_per_second` below 1
+gets no periodic head polls, chain-identity probes or `newHeads` observation,
+whatever the chain's `monitoring` defaults say. Only settings written on that
+provider entry bring work back:
+
+| Written on the provider entry | Effect |
+|-------------------------------|--------|
+| `background_observations: true`, at provider level or in `observation_overrides` | All background observation, at the resolved intervals, as for any other provider |
+| A positive `observation_overrides.http_heads_interval_ms` | Head work: HTTP head polls at that interval, backup polling, and `newHeads` observation if enabled |
+| `subscribe_new_heads: true`, at provider level or in `observation_overrides` | The same head work, with HTTP polls at the resolved head interval |
+| A positive `observation_overrides.chain_identity_interval_ms` | Chain-identity probes at that interval |
+
+Head settings never bring identity probes back, and an identity interval
+never brings head work back. Chain-level `monitoring.background_observations:
+false` still turns everything off. A budget of exactly 1, or none, keeps the
+usual behavior; the provider still learns its height from the head reads
+routed to it. A routed request that times out still schedules one probe,
+drawing on the same budget.
+
+The rule reads each reference's own declaration: a reference without a
+`request_budget` that shares an upstream with one that declares a small
+budget keeps observing and spends the shared bucket. Declare the same budget
+on every reference, or set `background_observations: false` on the others,
+to keep the upstream idle.
 
 ## Environment Variable Substitution
 
@@ -145,9 +184,9 @@ Provider declarations describe intended support; validate the exact method, para
 
 ## Chainstack template
 
-RPC Core includes a [Chainstack profile template](https://github.com/jaxernst/lasso-rpc/blob/v0.11.0/config/examples/chainstack.yml)
+RPC Core includes a [Chainstack profile template](https://github.com/jaxernst/lasso-rpc/blob/v0.12.0/config/examples/chainstack.yml)
 for Ethereum, Base and Arbitrum. Set `CHAINSTACK_MULTICHAIN_TOKEN`, copy the
 template into your profiles directory and reload. Use
 `/rpc/profile/chainstack/priority/:chain` to keep Chainstack primary with public
 fallbacks. Review its historical and log-span declarations against your plan;
-see the released [template setup](https://github.com/jaxernst/lasso-rpc/blob/v0.11.0/docs/CONFIGURATION.md#chainstack).
+see the released [template setup](https://github.com/jaxernst/lasso-rpc/blob/v0.12.0/docs/CONFIGURATION.md#chainstack).
