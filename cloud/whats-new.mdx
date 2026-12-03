@@ -9,16 +9,69 @@ explains it. To check what's serving right now, read `source_sha` from
 [`/api/health`](https://lasso.sh/api/health). RPC Core releases have their own
 notes on [GitHub](https://github.com/jaxernst/lasso-rpc/releases).
 
-<Update label="November 30, 2026" description="Release 335" tags={["Custom profiles", "Reliability"]}>
+<Update label="December 1, 2026" description="Releases 335 to 338" tags={["Custom profiles", "Routing"]}>
 
-- **Route specific requests to specific providers.** Set chain `routes` and
-  provider `role: "reserved"` on a Custom profile to keep one kind of
-  request — a JSON-RPC method or every signed-transaction send — inside
-  providers you choose; a reserved provider serves only the routes that name
-  it. The YAML export carries `routes` and `role` to self-hosted RPC Core
-  v0.12.0 or later.
-  [Custom profiles](/cloud/custom-profiles#the-document)
-- Routing and transaction-dispatch reliability improvements.
+Custom profiles can now declare who serves each kind of request, how much history each provider keeps per resource, and a provider's whole request quota. The same routing model as Core v0.12.0 applies.
+
+### Routes and reserved providers
+
+A Custom profile document takes chain `routes` and provider `role: "reserved"`, with the same meaning as in Core: a route is keyed by a method name or `sends`, and is `only` or `prefer`. A private relay:
+
+```json
+{"chains":{"base":{
+  "routes":{"sends":{"only":["base-relay"]}},
+  "providers":[
+    {"name":"base-relay","url":"<relay URL>","role":"reserved"},
+    {"name":"base-primary","url":"<provider URL>"}]}}}
+```
+
+A malformed route or role returns 422 `invalid_config` with the field's path, such as `chains.base.routes.sends.only`. The dry run and `GET` on the profile list `route_gaps`: a routed provider that is off or refuses the route's requests, or a reserved provider no route names. Those requests fail closed rather than reaching a provider you didn't name. A request under an `only` route never enters a fallback profile.
+
+**Limits to know:**
+
+- Routes and role are set through the profile document and API. There is no dashboard control yet.
+- After a routing change, an unpinned subscription keeps its current source until a source its `eth_subscribe` route allows can take it. A pinned subscription stops at once.
+
+See the "Custom profiles" section of [lasso.sh/SKILL.md](https://lasso.sh/SKILL.md) and `GET /api/v1/configuration-schema`.
+
+### Stale-route recovery
+
+Cloud ranks an unmeasured upstream last and measures it with a one-off hedge after a client read is answered, as described for Core above. Hedges stay inside the request's route, never reach a reserved provider the route doesn't name, and skip providers with a declared `request_budget`.
+
+### History depth per resource
+
+A provider's `limits.history_from` declares the oldest block it serves. A depth is `"genesis"`, `{"block": N}` or `{"age": N}`, and it can be set per resource: `state`, `logs`, `blocks`, `trace` and `debug`. A tip node that keeps 128 blocks of state but full logs:
+
+```json
+{"name":"tip-node","url":"<provider URL>",
+ "limits":{"history_from":{"state":{"age":128},"logs":"genesis"}}}
+```
+
+A request older than the declared depth is never sent to that provider. A resource left out is learned from refusals, which only move the provider behind its peers. `history_from` replaces the single `archival` switch, which covered every resource at once.
+
+### Request budgets split across nodes
+
+A provider's `request_budget` in a Custom profile is the provider's whole quota, and fractional rates are accepted:
+
+```json
+{"name":"metered","url":"<provider URL>",
+ "request_budget":{"requests_per_second":0.0833,"burst":1}}
+```
+
+Every node serving the profile enforces its share, so all nodes together admit the declared rate, not a multiple of it. A provider out of budget is skipped and the request goes to another provider. After idle time the nodes together may admit up to one request each at once; the sustained rate stays the declared one. The `request_budget` description in `GET /api/v1/configuration-schema` states the split.
+
+### Export a routed profile to Core v0.12.0
+
+`Accept: application/yaml` on a Custom profile now exports chain `routes` and `role: reserved` in the form Core v0.12.0 reads, so a routed profile can run on self-hosted Core. The export refuses a chain with `route_gaps`, naming each field, because Core would refuse to load it. Providers Cloud isn't serving are left out and listed in the export's header comment.
+
+**Limit to know:** Core reads history through its legacy fields. A `history_from` exports as Core's `archival: false` with the chain's `selection.archival_threshold`, plus `max_block_age` for a shallower state age. It exports only when it fits that shape: one age across the history resources (a shallower `state` age is allowed), the same age for every age-limited provider on the chain, and no `{block: N}` depth. Otherwise the export returns 422 naming the field.
+
+### Smaller changes
+
+- `eth_getLogs` has its own `logs` capability category. A provider declaring `unsupported_categories: ["filters"]` now serves log reads and still refuses filter handles.
+- Existing `archival` settings were migrated to `history_from`, so stored profiles route as before.
+
+See [Declarative routing for narrow providers](/guides/declarative-routing) for a worked example.
 
 </Update>
 
