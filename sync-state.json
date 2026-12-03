@@ -1,11 +1,11 @@
 {
   "version": 1,
   "cloud": {
-    "observedDeployedSha": "7a13a95ebe35bde132fef2d70b3d59b6984b99a4"
+    "observedDeployedSha": "158711cf393123c81803f62b0628c6456766b014"
   },
   "core": {
-    "release": "v0.11.0",
-    "sourceSha": "557617043002d7a0a547a6b4dd280486f63c65ef"
+    "release": "v0.12.0",
+    "sourceSha": "13149ceae553170b378c75cf344c2534beba0424"
   },
   "lastFullAuditAt": "2026-11-26T19:20:51Z"
 }

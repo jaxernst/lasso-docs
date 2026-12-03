@@ -14,7 +14,7 @@ Transaction dispatch differs between the hosted service and self-hosted engine:
 | Product | `eth_sendRawTransaction` dispatch |
 |---|---|
 | Lasso Cloud | Same signed bytes to the next provider, within an allowance of three sends; sender faults stop retries. A final hash lookup can recover an accepted transaction. |
-| RPC Core | One upstream dispatch; with a chain's [transaction providers](/configuration/profiles#transaction-providers), the same bytes to up to three of them in turn. Reconcile an uncertain result by hash. |
+| RPC Core | One upstream dispatch; with a chain's [`sends` route](/configuration/profiles#routes-and-reserved-providers), the same bytes to up to three allowed providers in turn. Reconcile an uncertain result by hash. |
 
 | Workload | Failover | What your app owns |
 |---|---|---|
@@ -129,9 +129,9 @@ Final transaction errors carry `error.data.error_type: transaction_rejection`,
 transaction; when `false`, it says to check the transaction's hash for a
 receipt before signing a new one, then address the cause in the error message.
 Private, bundle, cancellation, conditional and synchronous send methods are
-sends too: on a chain with a
-[`transactions` policy](/cloud/custom-profiles#the-document) they stay inside its
-providers, and only `eth_sendRawTransaction` gets the final hash lookup.
+sends too: on a chain with a [`sends` route](/cloud/custom-profiles#the-document)
+they stay inside its named providers, and only `eth_sendRawTransaction` gets
+the final hash lookup.
 
 A successful response means a provider accepted the transaction, not that it
 was included. Your app owns signing, nonces, replacement, receipts and finality.

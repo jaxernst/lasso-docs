@@ -20,7 +20,7 @@ curl 'http://localhost:4000/rpc/ethereum?include_meta=body' \
 
 ## Metadata fields
 
-The released [metadata builder](https://github.com/jaxernst/lasso-rpc/blob/v0.11.0/lib/lasso/observability/observability.ex)
+The released [metadata builder](https://github.com/jaxernst/lasso-rpc/blob/v0.12.0/lib/lasso/observability/observability.ex)
 removes **top-level nil values**. Nested attempt fields can still be `null`.
 Treat missing optional evidence as unknown, and tolerate additional fields.
 
@@ -47,13 +47,13 @@ Treat missing optional evidence as unknown, and tolerate additional fields.
 | `head_policy` | Optional [block protection evidence](#block-protection-metadata). |
 | `execution_safety` | How the request's method was classified: `replay_safe`, `raw_transaction_broadcast`, `subscription` or `unknown`. |
 | `classified_by` | How that class was decided: `registry`, `signed_bytes` or `default`. |
-| `send_policy` | Optional [transaction-provider policy evidence](#transaction-provider-metadata) on a raw send. |
+| `route` | Optional [route evidence](#route-metadata) naming the key, mode and providers a routed request was narrowed to. |
 
 A channel identity contains `profile`, `provider_id`, `instance_id`, `transport`
 and `route_generation`. Instance/profile identifiers are opaque. The recorded
 attempt contains `channel`, `outcome`, `category` and `code`; successful attempts
 can have null category/code. See the released
-[request context](https://github.com/jaxernst/lasso-rpc/blob/v0.11.0/lib/lasso/core/request/request_context.ex).
+[request context](https://github.com/jaxernst/lasso-rpc/blob/v0.12.0/lib/lasso/core/request/request_context.ex).
 
 Core generates an opaque request ID when needed; its fallback is 32 lowercase
 hexadecimal characters. Do not validate all IDs against that fallback shape or
@@ -66,7 +66,7 @@ JSON response when you need this outer field: SDK methods commonly return only
 `result` and discard the envelope.
 
 These examples were generated with the v0.4.3 metadata builder and channel-history
-helpers. They show the stable base fields; v0.11.0 can add optional learning
+helpers. They show the stable base fields; v0.12.0 can add optional learning
 evidence, execution classification and attempt diagnostics. Provider identities and timings are fixed
 hermetic fixture inputs, not live performance measurements. The fixtures follow the released
 [success and failover test setup](https://github.com/jaxernst/lasso-rpc/blob/v0.4.3/test/integration/request_pipeline_integration_test.exs).
@@ -230,18 +230,18 @@ channel fields. Record missing metadata explicitly. A successful request proves
 neither independent operator redundancy nor that every candidate was attempted.
 Do not use `candidate_providers` as an upstream amplification counter.
 
-## Transaction-provider metadata
+## Route metadata
 
-`send_policy` appears only on a raw send (`execution_safety: raw_transaction_broadcast`)
-on a chain that declares a [`transactions`](/configuration/profiles#transaction-providers)
-block; it's absent otherwise. When present:
+`route` appears on every response to a request under a [route](/configuration/profiles#routes-and-reserved-providers);
+it's absent otherwise. Send-class error data carries the same object. When
+present:
 
 | Field | Meaning |
 | --- | --- |
-| `providers` | The chain's configured transaction-provider IDs. |
-| `fallback` | `none` or `read_providers`, from the chain's configuration. |
-| `phase` | Which side served or is serving the send: `providers` or `read_providers`. |
-| `degraded`, `unavailable_providers` | Present only when a configured provider ID no longer matches a connected provider; `unavailable_providers` lists the missing IDs. |
+| `key` | The route key that applied: a JSON-RPC method name or `sends`. |
+| `mode` | `only` or `prefer`, from the chain's configuration. |
+| `providers` | The route's listed provider IDs, in configured order. |
+| `unavailable_providers` | Present only when a listed provider is missing from the providers captured for the request, because the chain's published configuration doesn't hold it or its declared capabilities refuse the method. Health doesn't put a provider here: one with an open circuit or a rate limit is skipped by selection but stays off this list. |
 
 ## Block protection metadata
 

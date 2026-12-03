@@ -478,7 +478,8 @@ tracking or `heads: off` to disable periodic head collection for that reference,
 retaining `ws_url` for client subscriptions. Off removes this reference’s periodic head demand; shared instances collect
 heads for enabled references. Neither mode disables permitted identity/capability
 checks or client subscription usage; `health_checks: light` slows background
-polls and identity checks.
+polls and identity checks. A `reserved` provider gets no background traffic; an
+explicit `heads` mode keeps the head work it asks for.
 
 1. `?dry_run=true` returns the changes and each provider's chain check without
    storing anything, and needs no Custom access.
@@ -524,13 +525,26 @@ polls and identity checks.
 
 Omitting a provider removes it; omitting a provider's `url` keeps the stored
 one. Omitted `heads` in a whole replacement resets that provider to passive.
-Set `transactions: {providers: [provider_name], fallback: none}` on a chain to send
-signed transactions only to those providers; reads and subscriptions use the
-others. `fallback: read_providers` allows a second send phase over the other
-providers, which normally broadcast to the public mempool. Those transaction
-providers and their builders still see each transaction, and read providers see the
-calldata of any `eth_call` or `eth_estimateGas`. While a transaction is private, ordinary providers return null for it
-and their pending nonce excludes it, so manage nonces client-side. Caller headers
+**Narrow providers** with chain `routes` and provider `role`. `role: "reserved"`
+takes a provider out of the chain's general pool, so it serves only routes that
+name it. A route is keyed by a JSON-RPC method name or `sends` (every
+signed-transaction submission), and is `{"only": [names]}` or
+`{"prefer": [names]}`, tried in the order written; `prefer` then uses the pool.
+A method's route beats `sends`. A private relay:
+
+```json
+{"chains":{"base":{
+  "routes":{"sends":{"only":["base-relay"]}},
+  "providers":[
+    {"name":"base-relay","url":"<relay URL>","role":"reserved"},
+    {"name":"base-primary","url":"<provider URL>"}]}}}
+```
+
+A malformed route or role returns 422 `invalid_config` with the field's path in
+`details`, such as `chains.base.routes.sends.only`. The retired `transactions`
+block is refused by name. GET and the dry run list `route_gaps`: a routed
+provider that is off or refuses the route's requests, and a reserved provider no
+route names; those requests fail closed. Caller headers
 such as `X-Flashbots-Signature` are not forwarded. Only `eth_sendRawTransaction`
 gets a post-error hash lookup.
 
@@ -543,15 +557,17 @@ sliced.
 `Accept: application/yaml` exports compatible head policies for self-hosted Lasso RPC
 Core. A provider with `heads: standby` exports with Core subscription settings and a
 comment: the first standby provider subscribes when no provider on the chain is live.
-Turned-off providers are left out and listed in the header comment. Chain-level
-`transactions` policies are included, and `log_ranges` is left out because Core does not
-read it yet. A provider's `limits.history_from` exports as Core's `archival: false` with the
-chain's `selection.archival_threshold`, plus `max_block_age` for a shallower state age.
-Core enforces exported history depth for block-number reads only. The export returns 422
-`invalid_config` when a send policy would lose all its relays or all its providers outside
-the policy (the readers), or when a `history_from` can't be exported. To export, give every
-history resource one age (a shallower `state` age is allowed), use the same age on every
-age-limited provider of a chain, and replace any `{block: N}` depth with an age. `DELETE` removes it; URLs naming it then serve as `premium`. When Custom
+Providers Lasso Cloud doesn't serve (turned off, unverified or serving no data) are left out and listed in the header comment, and `log_ranges` is
+left out because Core does not read it yet. Chain `routes` and provider `role` export as
+written and need Lasso RPC Core v0.12.0 or later; a chain with `route_gaps` can't export,
+because Core refuses to load them. A provider's `limits.history_from` exports as
+Core's `archival: false` with the chain's `selection.archival_threshold`, plus
+`max_block_age` for a shallower state age. Core enforces exported history depth for
+block-number reads only. When a chain holds a setting Core can't read, the export returns
+422 `invalid_config` with its path in `details`: change or remove that setting, or keep the
+profile in Lasso Cloud. A `history_from` exports when every history resource has one age (a
+shallower `state` age is allowed), every age-limited provider of a chain uses the same age,
+and no depth is a `{block: N}`. `DELETE` removes it; URLs naming it then serve as `premium`. When Custom
 access lapses, the profile is kept and its URLs return 402
 `custom_access_expired` until access is renewed.
 

@@ -77,8 +77,8 @@ on current circuit state:
 ```
 
 The shape comes from the released
-[controller regression](https://github.com/jaxernst/lasso-rpc/blob/v0.11.0/test/lasso_web/controllers/rpc_controller_test.exs)
-and [request pipeline](https://github.com/jaxernst/lasso-rpc/blob/v0.11.0/lib/lasso/core/request/request_pipeline.ex).
+[controller regression](https://github.com/jaxernst/lasso-rpc/blob/v0.12.0/test/lasso_web/controllers/rpc_controller_test.exs)
+and [request pipeline](https://github.com/jaxernst/lasso-rpc/blob/v0.12.0/lib/lasso/core/request/request_pipeline.ex).
 When every upstream a request reached rejected the method, Core returns that
 upstream's `-32601` with its message and data instead. If another outcome
 occurred, such as a provider failure, quota exhaustion or timeout, you get that
@@ -223,8 +223,8 @@ are not authoritative JSON-RPC errors.
 Core can fail over reviewed replay-safe reads within their dispatch budget and
 absolute deadline. A registered transaction send goes as the same bytes to
 up to three upstreams in turn, limited to a chain's
-[transaction providers](/configuration/profiles#transaction-providers) when it
-declares them. A lost
+[`sends` route](/configuration/profiles#routes-and-reserved-providers) when it
+declares one. A lost
 response may follow acceptance. Reconcile its hash before deciding whether to
 rebroadcast. Stateful filters and unknown methods have different
 limits. See the [method-safety contract](/api/supported-methods) before adding

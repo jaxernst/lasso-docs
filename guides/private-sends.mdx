@@ -4,11 +4,11 @@ description: Send signed transactions only to providers you choose, keep reads o
 ---
 
 Choose which providers receive your signed transactions while your application
-keeps one RPC URL. Reads, subscriptions and block recovery use the chain's other
-providers. Use this to keep transactions out of the public mempool until
-inclusion. It needs RPC Core v0.8.0 or later.
+keeps one RPC URL. Reads, subscriptions and block recovery use the chain's
+general pool. Use this to keep transactions out of the public mempool until
+inclusion. It needs RPC Core v0.12.0 or later.
 
-## Add transaction providers
+## Reserve providers and route sends
 
 Mount a `profiles/` directory as described in
 [Docker deployment](/deployment/docker#custom-profiles-and-credentials), and put
@@ -22,20 +22,22 @@ slug: private-sends
 chains:
   ethereum:
     chain_id: 1
-    transactions:
-      providers: [relay_a, relay_b]
-      fallback: none
+    routes:
+      sends: {only: [relay_a, relay_b]}
     providers:
       - id: relay_a
         url: ${RELAY_A_URL}
+        role: reserved
       - id: relay_b
         url: ${RELAY_B_URL}
+        role: reserved
       - id: reads
         url: ${ETH_READ_URL}
 ```
 
-Recreate the container so it picks up the new `.env` values, then check the
-configuration:
+A reserved provider serves only the routes that name it, so `relay_a` and
+`relay_b` take no read traffic. Recreate the container so it picks up the new
+`.env` values, then check the configuration:
 
 ```bash
 docker compose up -d --force-recreate --wait
@@ -43,49 +45,52 @@ docker compose exec -T lasso /app/bin/lasso check-config
 ```
 
 Point your application at `http://localhost:4000/rpc/profile/private-sends/ethereum`.
-The [example profile](https://github.com/jaxernst/lasso-rpc/blob/v0.11.0/config/examples/private-sends.yml)
+The [example profile](https://github.com/jaxernst/lasso-rpc/blob/v0.12.0/config/examples/private-sends.yml)
 fills this in with public relay endpoints.
 
 To confirm a send stayed inside the set, add `?include_meta=body` to the URL.
-The response names the provider that received it and the policy that applied:
+The response names the provider that received it and the route that applied:
 
 ```json
 {
   "lasso_meta": {
     "selected_provider": {"id": "relay_a"},
-    "send_policy": {
-      "providers": ["relay_a", "relay_b"],
-      "fallback": "none",
-      "phase": "providers"
+    "route": {
+      "key": "sends",
+      "mode": "only",
+      "providers": ["relay_a", "relay_b"]
     }
   }
 }
 ```
 
-## Choose a fallback
+## Choose `only` or `prefer`
 
-| `fallback` | When the transaction providers are exhausted | Choose it when |
+| Route mode | When the relays are exhausted | Choose it when |
 |---|---|---|
-| `none` (default) | The send fails and nothing reaches a read provider. Sends stop until a transaction provider recovers or you change the policy | Disclosure costs more than a stalled transaction |
-| `read_providers` | A second phase sends to read providers, within the same deadline and dispatch budget. They normally broadcast it to the public mempool | Landing the transaction matters more than keeping it private |
+| `only` (as above) | The send fails and nothing reaches the general pool. Sends stop until a relay recovers or you change the route | Disclosure costs more than a stalled transaction |
+| `prefer` | The send reaches the general pool once the relays are exhausted, within the same deadline and dispatch budget | Landing the transaction matters more than keeping it private |
+
+Write `routes: {sends: {prefer: [relay_a, relay_b]}}` for the second case; the
+rest of the profile is unchanged.
 
 ## What stays visible
 
 Private means out of the public mempool before inclusion. It doesn't hide a
 transaction from everyone who handles it.
 
-- **Relay operators and builders.** Transaction providers and their downstream
+- **Relay operators and builders.** Reserved providers and their downstream
   builders see every transaction sent to them, and can delay or drop it. Relay
   modes differ: some also share with every registered builder or with searchers.
   Read each operator's documentation for the mode in your URL.
-- **Calldata in simulations.** `eth_call` and `eth_estimateGas` send calldata to a
-  read provider, so simulating through Lasso shows that provider your intent
-  before you sign. Simulate locally when that matters.
-- **Hash polling.** Polling a private transaction's hash through a read provider
-  ties the hash to your connection and timing. While the transaction is private,
-  that provider returns null for it.
+- **Calldata in simulations.** `eth_call` and `eth_estimateGas` send calldata to
+  a general-pool provider, so simulating through Lasso shows that provider your
+  intent before you sign. Simulate locally when that matters.
+- **Hash polling.** Polling a private transaction's hash through a general-pool
+  provider ties the hash to your connection and timing. While the transaction
+  is private, that provider returns null for it.
 - **Timeouts.** A timeout doesn't prove a provider never received the bytes. A
-  retry reaches another transaction provider, and each one is another recipient.
+  retry reaches another reserved provider, and each one is another recipient.
 - **Wallets.** A wallet that rebroadcasts through another endpoint bypasses the
   boundary.
 - **After inclusion.** A mined transaction is public.
@@ -100,36 +105,38 @@ inclusion, so manage nonces in your client. Lasso keeps no pending overlay.
 | Situation | Response |
 |---|---|
 | No send could be dispatched | `-32000` with `reason: "transaction_providers_unavailable"`, `retryable: true`, `upstream_attempts: 0` and, when known, `retry_after_ms` |
-| Dispatched sends failed and no hash lookup found the transaction | The last upstream error, with `send_policy` in its data |
-| A send pinned to a provider outside the set | `-32602` with `pin_outside_transaction_providers` |
-| A read pinned to a transaction provider | `-32602` with `transaction_provider_send_only` |
+| Dispatched sends failed and no hash lookup found the transaction | The last upstream error, with `route` in its data |
+| A pin to a provider an `only` route doesn't list | `-32602` with `pin_outside_route` |
+| A pin to a reserved provider the request's route doesn't name | `-32602` with `provider_reserved` |
 
 After a failed `eth_sendRawTransaction`, Lasso looks up the hash on the
-providers that answered it or may have broadcast it, in either phase; with
-none, one lookup stays in the current phase. The
-[API reference](https://github.com/jaxernst/lasso-rpc/blob/v0.11.0/docs/API_REFERENCE.md#transaction-send-errors-and-metadata)
+providers that answered it or may have broadcast it; with none, one lookup
+stays in the current set. The
+[API reference](https://github.com/jaxernst/lasso-rpc/blob/v0.12.0/docs/API_REFERENCE.md#route-errors-and-metadata)
 has the full contract.
 
 ## Limits
 
 - Each listed provider must exist on the chain and be able to send, with no
-  duplicates, and at least one other provider must remain to serve reads.
-- The policy covers every
-  [send method](https://github.com/jaxernst/lasso-rpc/blob/v0.11.0/docs/RPC_STANDARDS.md#execution-classes),
+  duplicates, and a reserved provider must appear in a route or the load
+  fails: it would otherwise serve nothing.
+- The route covers every
+  [send method](https://github.com/jaxernst/lasso-rpc/blob/v0.12.0/docs/RPC_STANDARDS.md#execution-classes),
   including relay-native and bundle methods, simulations of signed transactions,
   and unregistered methods whose params carry a signed transaction.
 - Lasso doesn't forward caller headers such as `X-Flashbots-Signature`, so methods
   that need a sender signature header don't work through it.
-- Background checks still reach transaction providers: the `eth_chainId` identity
+- Background checks still reach reserved providers: the `eth_chainId` identity
   probe, and the `newHeads` head subscription when the provider has a `ws_url`.
   Neither carries transaction data. `background_observations: false` on the
   provider stops both.
-- The bundled `public` profile leaves `transactions` unset.
+- The bundled `public` profile leaves `routes` unset.
 
 ## Next
 
-- [Profile configuration](/configuration/profiles#transaction-providers): the
+- [Profile configuration](/configuration/profiles#routes-and-reserved-providers): the
   field reference.
-- [Routing behavior](https://github.com/jaxernst/lasso-rpc/blob/v0.11.0/docs/ROUTING.md#transaction-providers):
-  how requests use each side.
-- [Custom profiles](/cloud/custom-profiles): the same policy on Lasso Cloud.
+- [Routing behavior](https://github.com/jaxernst/lasso-rpc/blob/v0.12.0/docs/ROUTING.md#routes):
+  how requests use routes.
+- [Custom profiles](/cloud/custom-profiles#the-document): the same `routes`
+  and `role` fields on Lasso Cloud.

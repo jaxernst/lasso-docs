@@ -169,7 +169,7 @@ A profile selects configuration; it does not authenticate clients or isolate ten
 
 Core forwards supported reads and sends `eth_sendRawTransaction` to one
 upstream, or as the same bytes to up to three of a chain's
-[transaction providers](/configuration/profiles#transaction-providers) in turn.
+[`sends` route](/configuration/profiles#routes-and-reserved-providers) in turn.
 It rejects `eth_subscribe` and `eth_unsubscribe` over HTTP and
 provides a WebSocket route hint. Unknown methods and provider-local filter
 methods have separate dispatch and affinity limits. See the released
