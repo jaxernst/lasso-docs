@@ -1,0 +1,261 @@
+---
+title: "Declarative Routing for Narrow Providers in Lasso Core v0.12.0 and Lasso Cloud"
+description: "Reserve narrow providers, route each request to the providers you name, and cap them with fractional request budgets in Lasso Core v0.12.0 and Lasso Cloud Custom profiles."
+---
+
+Most RPC fleets are not uniform. You have a general-purpose node for routine reads, a log indexer with deep `eth_getLogs` history but few other methods and a tight request allowance, and a private transaction relay that must be the only endpoint receiving signed transactions.
+
+Put all three in one pool and ordinary selection breaks your intent. Routine reads land on the relay. `eth_getBalance` hits the log indexer. A failing private send falls over to a public node. Splitting clients across separate URLs fixes one boundary while losing shared failover, observability, and live reloads.
+
+Lasso Core v0.12.0 (`https://github.com/jaxernst/lasso-rpc`, tag `v0.12.0`) and Lasso Cloud Custom profiles ship three declarative controls for this:
+
+- **Provider `role: reserved`** takes a provider out of the general pool so it serves only the routes that name it.
+- **Per-request `routes`** map a JSON-RPC method name, or `sends` for signed transactions, to `only` or `prefer` in the order written.
+- **Fractional `request_budget`** enforces a declared local token bucket down to `1/86400` requests per second, such as `0.0833` for five requests a minute.
+
+Every claim below runs locally on Core v0.12.0 with no API keys.
+
+## Start Core v0.12.0 with local mock upstreams
+
+Follow Core's quickstart in an empty directory, then copy the bundled profiles out to edit YAML on the host:
+
+```bash
+mkdir lasso-routing-demo && cd lasso-routing-demo
+curl -fL https://github.com/jaxernst/lasso-rpc/releases/download/v0.12.0/compose.yml -o compose.yml
+(umask 077; printf 'SECRET_KEY_BASE=%s\nRELEASE_COOKIE=%s\n' "$(openssl rand -hex 64)" "$(openssl rand -hex 32)" > .env)
+docker compose up -d --wait
+mkdir -p profiles && docker compose cp lasso:/data/config/profiles/. ./profiles
+```
+
+Save `compose.override.yml` next to `compose.yml`:
+
+```yaml
+services:
+  lasso:
+    environment: {LASSO_PROFILES_DIR: /profiles}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes: [{type: bind, source: ./profiles, target: /profiles, read_only: true}]
+```
+
+Save `mock_upstreams.py` and start it with `python3 mock_upstreams.py &`. It serves `node` (`18545`), `indexer` (`18546`), `relay` (`18547`), and `relay_backup` (`18548`), with `GET /stats` and `POST /fail`, `/ok`, and `/reset`:
+
+```python
+import json, threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+TX = "0x" + "ab"*32
+LOG = {"address":"0x"+"00"*19+"01","topics":["0x"+"00"*32],"data":"0x","blockNumber":"0x100","transactionHash":"0x"+"11"*32,"transactionIndex":"0x0","blockHash":"0x"+"22"*32,"logIndex":"0x0","removed":False}
+
+def serve(name, port):
+    lock, st = threading.Lock(), {"counts":{}, "fail":False}
+    class H(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+        def log_message(self, *a): pass
+        def out(self, code, obj):
+            b = json.dumps(obj, separators=(",",":")).encode()
+            self.send_response(code); self.send_header("Content-Type","application/json"); self.send_header("Content-Length",str(len(b))); self.end_headers(); self.wfile.write(b)
+        def do_GET(self):
+            with lock: self.out(200, {"provider":name,"counts":dict(st["counts"])})
+        def do_POST(self):
+            if self.path in ("/fail","/ok","/reset"):
+                with lock:
+                    if self.path=="/reset": st["counts"].clear(); st["fail"]=False
+                    else: st["fail"] = self.path=="/fail"
+                return self.out(200, {"provider":name,"fail":st["fail"]})
+            req = json.loads(self.rfile.read(int(self.headers.get("Content-Length","0"))))
+            m, i = req.get("method",""), req.get("id",1)
+            with lock: st["counts"][m] = st["counts"].get(m,0)+1; down = st["fail"]
+            if down: return self.out(500, {"jsonrpc":"2.0","id":i,"error":{"code":-32000,"message":f"{name} down"}})
+            res = {"eth_chainId":"0x1","eth_blockNumber":"0x100","eth_getBalance":"0xde0b6b3a7640000","eth_getLogs":[LOG] if name=="indexer" else [],"eth_sendRawTransaction":TX,"eth_sendRawTransactionSync":TX,"eth_getTransactionByHash":None}
+            self.out(200, {"jsonrpc":"2.0","id":i,"result":res[m]} if m in res else {"jsonrpc":"2.0","id":i,"error":{"code":-32601,"message":f"{m} unsupported"}})
+    threading.Thread(target=ThreadingHTTPServer(("0.0.0.0",port),H).serve_forever, daemon=True).start()
+
+for n, p in [("node",18545),("indexer",18546),("relay",18547),("relay_backup",18548)]: serve(n, p)
+threading.Event().wait()
+```
+
+Set a sample raw transaction and shell helpers:
+
+```bash
+TX="0x02f86b0101843b9aca0084773594008252089400000000000000000000000000000000000000018080c080a01111111111111111111111111111111111111111111111111111111111111111a02222222222222222222222222222222222222222222222222222222222222222"
+URL='/rpc/profile/narrow/ethereum?include_meta=body'
+call() { curl -s "http://localhost:4000$1" -H 'Content-Type: application/json' -d "{\"jsonrpc\":\"2.0\",\"method\":\"$2\",\"params\":$3,\"id\":1}"; }
+meta() { python3 -c 'import json,sys; d=json.load(sys.stdin); m=d.get("lasso_meta",{}); print(json.dumps({k:v for k,v in {"provider":m.get("selected_provider",{}).get("id"),"route":m.get("route"),"refused":[r["provider_id"] for r in m.get("budget_refusals",[])],"attempted":[c["channel"]["provider_id"]+":"+c["outcome"] for c in m.get("attempted_channels",[])],"error":d.get("error")}.items() if v not in (None,[])},separators=(",",":")))'; }
+stats() { for p in 18545 18546 18547; do curl -s http://127.0.0.1:$p/stats; echo; done; }
+```
+
+## Reserve narrow providers and declare routes
+
+Save `profiles/narrow.yml` with a general-pool `node`, a reserved `indexer` behind `eth_getLogs: {only: [indexer]}` and a `0.0833` RPS cap, and a reserved `relay` behind `sends: {only: [relay]}`:
+
+```yaml
+---
+name: Narrow Providers
+slug: narrow
+---
+chains:
+  ethereum:
+    chain_id: 1
+    routes:
+      eth_getLogs: {only: [indexer]}
+      sends: {only: [relay]}
+    providers:
+      - id: node
+        url: http://host.docker.internal:18545
+      - id: indexer
+        url: http://host.docker.internal:18546
+        role: reserved
+        request_budget: {requests_per_second: 0.0833}
+      - id: relay
+        url: http://host.docker.internal:18547
+        role: reserved
+        background_observations: false
+```
+
+Recreate the container and wait 16 seconds with no client traffic:
+
+```bash
+chmod 755 profiles && chmod 644 profiles/*.yml
+docker compose up -d --force-recreate --wait
+sleep 16 && stats
+```
+
+```json
+{"provider":"node","counts":{"eth_chainId":1,"eth_blockNumber":2}}
+{"provider":"indexer","counts":{}}
+{"provider":"relay","counts":{}}
+```
+
+Only `node` sees background checks. A reserved provider receives no HTTP `eth_blockNumber` head polls unless an `eth_blockNumber` route names it. Declaring `requests_per_second` below `1` on `indexer` also disables periodic head polls, `eth_chainId` identity probes, and `newHeads` observation by default, so idle monitoring does not burn a five-a-minute cap. Setting `background_observations: false` disables periodic `eth_chainId` probes on `relay` too.
+
+Now send a balance read, a log query, and a signed transaction:
+
+```bash
+call "$URL" eth_getBalance '["0x0000000000000000000000000000000000000001","latest"]' | meta
+call "$URL" eth_getLogs '[{"fromBlock":"0x1","toBlock":"0x100"}]' | meta
+call "$URL" eth_sendRawTransaction "[\"$TX\"]" | meta
+```
+
+```json
+{"provider":"node","attempted":["node:success"]}
+{"provider":"indexer","route":{"mode":"only","key":"eth_getLogs","providers":["indexer"]},"attempted":["indexer:success"]}
+{"provider":"relay","route":{"mode":"only","key":"sends","providers":["relay"]},"attempted":["relay:success"]}
+```
+
+## Enforce a fractional `request_budget` locally
+
+`request_budget` is a declared local token bucket that Lasso enforces on outbound requests to that upstream. At `0.0833` RPS with `burst` omitted, `burst` defaults to `1` and refills one token roughly every 12 seconds.
+
+Send a second `eth_getLogs` immediately, check `indexer` stats, then wait 13 seconds and retry:
+
+```bash
+call "$URL" eth_getLogs '[{"fromBlock":"0x1","toBlock":"0x100"}]' | meta
+curl -s http://127.0.0.1:18546/stats; echo
+sleep 13 && call "$URL" eth_getLogs '[{"fromBlock":"0x1","toBlock":"0x100"}]' | meta
+```
+
+```json
+{"provider":"indexer","route":{"mode":"only","key":"eth_getLogs","providers":["indexer"]},"refused":["indexer"],"error":{"code":-32005,"data":{"reason":"upstream_request_budget_exhausted","retry_after_ms":11842},"message":"Upstream request budget exhausted"}}
+{"provider":"indexer","counts":{"eth_getLogs":1}}
+{"provider":"indexer","route":{"mode":"only","key":"eth_getLogs","providers":["indexer"]},"attempted":["indexer:success"]}
+```
+
+The refused call never leaves Lasso. After one refill interval, `indexer` serves again.
+
+## Isolation on failure, direct pins, and batches
+
+Lasso narrows each request once before selection runs, so failover, direct provider pins, and batch items all obey the same boundary. Force `node` down, send `eth_getBalance`, then try two forbidden direct pins:
+
+```bash
+for p in 18545 18546 18547; do curl -s -X POST http://127.0.0.1:$p/reset > /dev/null; done
+curl -s -X POST http://127.0.0.1:18545/fail > /dev/null
+call /rpc/profile/narrow/ethereum eth_getBalance '["0x0000000000000000000000000000000000000001","latest"]'; echo
+curl -s -X POST http://127.0.0.1:18545/ok > /dev/null
+call /rpc/profile/narrow/provider/indexer/ethereum eth_getBalance '["0x0000000000000000000000000000000000000001","latest"]'; echo
+call /rpc/profile/narrow/provider/node/ethereum eth_getLogs '[{"fromBlock":"0x1","toBlock":"0x100"}]'; echo
+stats
+```
+
+```json
+{"error":{"code":-32000,"message":"node down"},"id":1,"jsonrpc":"2.0"}
+{"error":{"code":-32602,"data":{"profile":"narrow","reason":"provider_reserved","chain_id":1,"provider_id":"indexer"},"message":"Provider 'indexer' is reserved for the routes that name it on chain 1"},"id":1,"jsonrpc":"2.0"}
+{"error":{"code":-32602,"data":{"profile":"narrow","reason":"pin_outside_route","route":{"mode":"only","key":"eth_getLogs","providers":["indexer"]},"chain_id":1,"provider_id":"node"},"message":"Provider 'node' is outside the eth_getLogs route on chain 1"},"id":1,"jsonrpc":"2.0"}
+{"provider":"node","counts":{"eth_getBalance":1}}
+{"provider":"indexer","counts":{}}
+{"provider":"relay","counts":{}}
+```
+
+In a JSON-RPC batch, every entry resolves its own route. Wait 13 seconds for a fresh token and send all three methods together:
+
+```bash
+sleep 13
+for p in 18545 18546 18547; do curl -s -X POST http://127.0.0.1:$p/reset > /dev/null; done
+curl -s http://localhost:4000/rpc/profile/narrow/ethereum -H 'Content-Type: application/json' \
+  -d "[{\"jsonrpc\":\"2.0\",\"method\":\"eth_getBalance\",\"params\":[\"0x0000000000000000000000000000000000000001\",\"latest\"],\"id\":1},{\"jsonrpc\":\"2.0\",\"method\":\"eth_getLogs\",\"params\":[{\"fromBlock\":\"0x1\",\"toBlock\":\"0x100\"}],\"id\":2},{\"jsonrpc\":\"2.0\",\"method\":\"eth_sendRawTransaction\",\"params\":[\"$TX\"],\"id\":3}]" > /dev/null
+stats
+```
+
+```json
+{"provider":"node","counts":{"eth_getBalance":1}}
+{"provider":"indexer","counts":{"eth_getLogs":1}}
+{"provider":"relay","counts":{"eth_sendRawTransaction":1}}
+```
+
+## `prefer`, written order, and method overrides
+
+Use `only` when crossing the boundary is worse than failing, as with private sends. Use `prefer` when you want the specialist first and the general pool as fallback when it is down or spent. Update `routes` and add `relay_backup` in `profiles/narrow.yml`:
+
+```yaml
+    routes:
+      eth_getLogs: {prefer: [indexer]}
+      sends: {only: [relay, relay_backup]}
+      eth_sendRawTransactionSync: {only: [relay_backup]}
+    providers:
+      - {id: node, url: "http://host.docker.internal:18545"}
+      - {id: indexer, url: "http://host.docker.internal:18546", role: reserved, request_budget: {requests_per_second: 0.0833}}
+      - {id: relay, url: "http://host.docker.internal:18547", priority: 2, role: reserved, background_observations: false}
+      - {id: relay_backup, url: "http://host.docker.internal:18548", priority: 1, role: reserved, background_observations: false}
+```
+
+Reload without restarting, wait 13 seconds for a fresh token, and run five calls:
+
+```bash
+docker compose exec -T lasso /app/bin/lasso reload && sleep 13
+call "$URL" eth_getLogs '[{"fromBlock":"0x1","toBlock":"0x100"}]' | meta
+call "$URL" eth_getLogs '[{"fromBlock":"0x1","toBlock":"0x100"}]' | meta
+call /rpc/profile/narrow/priority/ethereum?include_meta=body eth_sendRawTransaction "[\"$TX\"]" | meta
+curl -s -X POST http://127.0.0.1:18547/fail > /dev/null
+call /rpc/profile/narrow/priority/ethereum?include_meta=body eth_sendRawTransaction "[\"$TX\"]" | meta
+curl -s -X POST http://127.0.0.1:18547/ok > /dev/null
+call "$URL" eth_sendRawTransactionSync "[\"$TX\"]" | meta
+```
+
+```json
+{"provider":"indexer","route":{"mode":"prefer","key":"eth_getLogs","providers":["indexer"]},"attempted":["indexer:success"]}
+{"provider":"node","route":{"mode":"prefer","key":"eth_getLogs","providers":["indexer"]},"refused":["indexer"],"attempted":["node:success"]}
+{"provider":"relay","route":{"mode":"only","key":"sends","providers":["relay","relay_backup"]},"attempted":["relay:success"]}
+{"provider":"relay_backup","route":{"mode":"only","key":"sends","providers":["relay","relay_backup"]},"attempted":["relay:error","relay_backup:success"]}
+{"provider":"relay_backup","route":{"mode":"only","key":"eth_sendRawTransactionSync","providers":["relay_backup"]},"attempted":["relay_backup:success"]}
+```
+
+Under `prefer`, a spent `indexer` budget skips `indexer` without penalizing its circuit and serves from `node`. Under `sends`, `relay` runs before `relay_backup` even on `/priority/` with `relay_backup` at `priority: 1`, because routes follow written order and fail over in that order. `eth_sendRawTransactionSync` hits `relay_backup` directly because a method route beats `sends`.
+
+## Contradictory configs fail at load
+
+Routes and reservations cannot contradict. Remove `routes` from `profiles/narrow.yml` while leaving `indexer` marked `role: reserved`, then validate:
+
+```bash
+docker compose exec -T lasso /app/bin/lasso check-config
+```
+
+```text
+[error] Failed to load profile /profiles/narrow.yml: {:invalid_profile_config, "profile.narrow.chains.ethereum.providers.indexer.role", "reserves indexer, but no route names it, so it would serve nothing"}
+```
+
+Core refuses three other contradictions the same way: a route naming a missing provider, a route naming a provider whose declared `capabilities` refuse that method, and an unknown route key such as `reads`. On a running node, `lasso reload` rejects the invalid file and keeps serving the last valid configuration.
+
+## Also in Lasso Cloud
+
+The same declarative controls (`role: reserved`, per-request `routes`, and fractional `request_budget`) are live in Lasso Cloud Custom profiles. A Cloud Custom profile exports directly to Core YAML so the same declaration runs hosted or self-hosted.
+
+If you are upgrading an existing Core profile, v0.12.0 removes the chain `transactions` block. Replace it with `routes: {sends: {only: [relay]}}` and `role: reserved` on each relay.
