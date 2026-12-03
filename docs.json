@@ -158,7 +158,8 @@
                   "quickstart",
                   "installation",
                   "guides/route-across-providers",
-                  "guides/private-sends"
+                  "guides/private-sends",
+                  "guides/declarative-routing"
                 ]
               },
               {
