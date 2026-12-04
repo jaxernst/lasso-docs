@@ -9,6 +9,13 @@ explains it. To check what's serving right now, read `source_sha` from
 [`/api/health`](https://lasso.sh/api/health). RPC Core releases have their own
 notes on [GitHub](https://github.com/jaxernst/lasso-rpc/releases).
 
+<Update label="December 4, 2026" description="Release 345" tags={["Routing"]}>
+
+- **[More accurate head lag.](/cloud/rpc-behavior)** Head lag now counts heads providers had already reported when the request started.
+- **[Clearer advice for splitting log queries.](/cloud/rpc-behavior)** Advice for splitting an `eth_getLogs` request now comes only from evidence gathered during that request.
+
+</Update>
+
 <Update label="December 4, 2026" description="Release 344" tags={["Routing", "Custom profiles", "Streams"]}>
 
 - **[New keys work on their first request.](/cloud/keys-and-profiles)** The dashboard shows a new key's copy button only once every region can serve that key.
