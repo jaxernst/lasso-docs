@@ -9,6 +9,18 @@ explains it. To check what's serving right now, read `source_sha` from
 [`/api/health`](https://lasso.sh/api/health). RPC Core releases have their own
 notes on [GitHub](https://github.com/jaxernst/lasso-rpc/releases).
 
+<Update label="December 4, 2026" description="Release 344" tags={["Routing", "Custom profiles", "Streams"]}>
+
+- **[New keys work on their first request.](/cloud/keys-and-profiles)** The dashboard shows a new key's copy button only once every region can serve that key.
+- **[Steadier block heads on fast chains.](/cloud/rpc-behavior)** During bursts of quick blocks, a new head is accepted once an independent provider reports it, instead of being rejected as suspicious. Reads also stop moving backward: while another provider still reports a newer block, Lasso won't answer from a provider behind it.
+- **[Faster, clearer refusals.](/cloud/rpc-behavior)** When a request exceeds the declared limit of every available route, such as an `eth_getLogs` range wider than any provider allows, Lasso answers at once with the reason instead of trying each provider.
+- **[A clearer error for an unfilled URL.](/cloud/keys-and-profiles)** A request whose URL still contains the literal `{key}` placeholder now gets an error saying so.
+- **[Retryable errors during database maintenance.](/cloud/accounts-and-agents)** Key, profile and account changes return a retryable 503 instead of a 500. RPC traffic is not affected.
+- **[Head polling follows each chain's measured block time.](/cloud/rpc-behavior)**
+- **[Streams:](/cloud/streams/overview)** the action row now wraps correctly on phone-width screens.
+
+</Update>
+
 <Update label="December 1, 2026" description="Releases 335 to 338" tags={["Custom profiles", "Routing"]}>
 
 Custom profiles can now declare who serves each kind of request, how much history each provider keeps per resource, and a provider's whole request quota. The same routing model as Core v0.12.0 applies.
