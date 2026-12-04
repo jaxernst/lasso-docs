@@ -45,7 +45,7 @@ docker compose exec -T lasso /app/bin/lasso check-config
 ```
 
 Point your application at `http://localhost:4000/rpc/profile/private-sends/ethereum`.
-The [example profile](https://github.com/jaxernst/lasso-rpc/blob/v0.12.0/config/examples/private-sends.yml)
+The [example profile](https://github.com/jaxernst/lasso-rpc/blob/v0.13.0/config/examples/private-sends.yml)
 fills this in with public relay endpoints.
 
 To confirm a send stayed inside the set, add `?include_meta=body` to the URL.
@@ -112,7 +112,7 @@ inclusion, so manage nonces in your client. Lasso keeps no pending overlay.
 After a failed `eth_sendRawTransaction`, Lasso looks up the hash on the
 providers that answered it or may have broadcast it; with none, one lookup
 stays in the current set. The
-[API reference](https://github.com/jaxernst/lasso-rpc/blob/v0.12.0/docs/API_REFERENCE.md#route-errors-and-metadata)
+[API reference](https://github.com/jaxernst/lasso-rpc/blob/v0.13.0/docs/API_REFERENCE.md#route-errors-and-metadata)
 has the full contract.
 
 ## Limits
@@ -121,22 +121,23 @@ has the full contract.
   duplicates, and a reserved provider must appear in a route or the load
   fails: it would otherwise serve nothing.
 - The route covers every
-  [send method](https://github.com/jaxernst/lasso-rpc/blob/v0.12.0/docs/RPC_STANDARDS.md#execution-classes),
+  [send method](https://github.com/jaxernst/lasso-rpc/blob/v0.13.0/docs/RPC_STANDARDS.md#execution-classes),
   including relay-native and bundle methods, simulations of signed transactions,
   and unregistered methods whose params carry a signed transaction.
 - Lasso doesn't forward caller headers such as `X-Flashbots-Signature`, so methods
   that need a sender signature header don't work through it.
-- Background checks still reach reserved providers: the `eth_chainId` identity
-  probe, and the `newHeads` head subscription when the provider has a `ws_url`.
-  Neither carries transaction data. `background_observations: false` on the
-  provider stops both.
+- A reserved provider gets no background observation by default: no
+  `eth_chainId` identity probe, `newHeads` subscription or HTTP head poll.
+  Settings written on its own entry bring that work back, the same way they
+  do for a [small request budget](/configuration/providers#small-request-budgets);
+  neither probe nor subscription carries transaction data.
 - The bundled `public` profile leaves `routes` unset.
 
 ## Next
 
 - [Profile configuration](/configuration/profiles#routes-and-reserved-providers): the
   field reference.
-- [Routing behavior](https://github.com/jaxernst/lasso-rpc/blob/v0.12.0/docs/ROUTING.md#routes):
+- [Routing behavior](https://github.com/jaxernst/lasso-rpc/blob/v0.13.0/docs/ROUTING.md#routes):
   how requests use routes.
 - [Custom profiles](/cloud/custom-profiles#the-document): the same `routes`
   and `role` fields on Lasso Cloud.

@@ -28,6 +28,32 @@ non-retriable [`archive_required`](/api/error-codes#core-routing-exhaustion)
 error without contacting an upstream. An `archival: true` flag is configuration,
 not measured proof of state, receipts, logs or every selector shape.
 
+### Declared capabilities
+
+An operator's capability declaration is a fact about the provider. A provider
+whose `unsupported_methods`, `unsupported_categories` or declared `limits` rule
+out a request is never sent it. When they rule out every candidate, Lasso
+answers the request itself, before admission and before any `request_budget`
+token is spent: a method every provider declares unsupported returns
+`-32601`; an `eth_getLogs` range above every declared `max_block_range`
+returns the [range error](/api/error-codes#large-eth_getlogs-queries) with
+the largest declared cap; a block older than every declared `max_block_age`
+returns [`archive_required`](/api/error-codes#core-routing-exhaustion) with
+the largest declared age.
+
+This decision runs once, before selection, from the providers the request's
+route allows, so circuit breakers and budgets never change the answer, and it
+also holds when every circuit is open. A provider with no declaration against
+the request that is passed over for an open circuit breaker or an empty
+budget keeps its ordinary, retryable error, since it could serve the request
+later. A direct provider pin is checked against the pinned provider's
+declarations alone; a pin that allows failover goes on to the other providers
+instead of sending its own provider a request its declarations refuse. A
+wrong declaration refuses requests the provider could serve; correct the
+declaration rather than relying on a fallback. Probe-observed and learned
+limits differ: they defer a route and keep it as a last resort — see
+[provider learning](/concepts/provider-learning).
+
 A route that background head rounds measure behind the other upstreams is
 deferred, not excluded, for requests that need the moving head; its need comes
 from the request's own parameters, and the deferral band scales with
@@ -63,8 +89,8 @@ chains:
 
 `selection` belongs under the chain. The profile body accepts only the `chains`
 mapping. A `routing.method_overrides` block is not supported. See the released
-[file schema](https://github.com/jaxernst/lasso-rpc/blob/v0.12.0/lib/lasso/config/file_schema.ex)
-and [configuration reference](https://github.com/jaxernst/lasso-rpc/blob/v0.12.0/docs/CONFIGURATION.md#provider-capabilities).
+[file schema](https://github.com/jaxernst/lasso-rpc/blob/v0.13.0/lib/lasso/config/file_schema.ex)
+and [configuration reference](https://github.com/jaxernst/lasso-rpc/blob/v0.13.0/docs/CONFIGURATION.md#provider-capabilities).
 
 ## Strategy ranking
 

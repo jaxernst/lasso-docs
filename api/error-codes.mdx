@@ -51,11 +51,18 @@ non-null only for `no_eligible_providers`.
 | `reason` | Meaning | Next action |
 | --- | --- | --- |
 | `no_eligible_providers` | Configured routes are currently unavailable. | Honor a present `retry_after_ms` for a replay-safe request. |
-| `archive_required` | The request needs declared archival support. | Configure and qualify an archival provider. |
+| `archive_required` | The request needs declared archival support, or every eligible provider's declared `max_block_age` is younger than the requested block. | Configure and qualify an archival provider, or correct a `max_block_age` that understates a provider. |
 | `transport_unavailable` | No eligible route supports the requested transport. | Configure that transport or change the request. |
 | `no_providers_configured` | The profile has no provider for the chain. | Correct the profile. |
 | `providers_excluded` | Every provider was explicitly excluded. | Review the override or exclusion. |
 | `routing_configuration_changed` | The route changed during selection. | Repeat a replay-safe request against the current configuration. |
+
+An `archive_required` caused by a declared `max_block_age` ruling out every
+eligible provider also carries `data.max_block_age`, the largest declared age
+among them; Lasso answers without contacting an upstream. A method every
+eligible provider declares unsupported in `capabilities.unsupported_methods`
+or `unsupported_categories` returns `-32601` the same way, before dispatch.
+See [declared capabilities](/concepts/provider-selection#declared-capabilities).
 
 This serializer fixture uses a fixed retry interval; the live interval depends
 on current circuit state:
@@ -77,8 +84,8 @@ on current circuit state:
 ```
 
 The shape comes from the released
-[controller regression](https://github.com/jaxernst/lasso-rpc/blob/v0.12.0/test/lasso_web/controllers/rpc_controller_test.exs)
-and [request pipeline](https://github.com/jaxernst/lasso-rpc/blob/v0.12.0/lib/lasso/core/request/request_pipeline.ex).
+[controller regression](https://github.com/jaxernst/lasso-rpc/blob/v0.13.0/test/lasso_web/controllers/rpc_controller_test.exs)
+and [request pipeline](https://github.com/jaxernst/lasso-rpc/blob/v0.13.0/lib/lasso/core/request/request_pipeline.ex).
 When every upstream a request reached rejected the method, Core returns that
 upstream's `-32601` with its message and data instead. If another outcome
 occurred, such as a provider failure, quota exhaustion or timeout, you get that
@@ -137,11 +144,16 @@ bounded response-size rejection, into one JSON-RPC error:
 }
 ```
 
-`max_block_range` is the smallest
-[`capabilities.limits.max_block_range`](/configuration/capabilities) among the
-providers that refused the range. It appears only when you configured that limit;
-otherwise the error carries `reason` and `action` alone. Lasso never takes the
-number from provider error text.
+`max_block_range` is an operator-declared
+[`capabilities.limits.max_block_range`](/configuration/capabilities), never a
+number parsed from provider error text. When every eligible provider's
+declared cap rules out the range and Lasso answers without sending it
+upstream, `max_block_range` is the largest declared cap — the widest range any
+provider serves; see [declared capabilities](/concepts/provider-selection#declared-capabilities).
+When providers refused the range after Lasso sent it, `max_block_range` is the
+smallest declared cap among those that refused. Either way it appears only
+when you configured that limit; otherwise the error carries `reason` and
+`action` alone.
 
 Split the query into spans no wider than `max_block_range`, or narrower spans
 when it is absent, and collect the results in your application. Lasso does not

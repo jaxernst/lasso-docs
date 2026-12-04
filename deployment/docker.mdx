@@ -3,7 +3,7 @@ title: Docker deployment
 description: Run, verify, configure, upgrade, and roll back the public RPC Core image.
 ---
 
-The example below installs the v0.12.0 container. Its image digest and
+The example below installs the v0.13.0 container. Its image digest and
 verification reports are on [versions and evidence](/releases-and-availability).
 
 The primary distribution is `ghcr.io/jaxernst/lasso-rpc`, with native Linux AMD64
@@ -12,7 +12,7 @@ requires Docker Compose and OpenSSL for generating local secrets:
 
 ```bash
 mkdir lasso && cd lasso
-curl --fail --location https://github.com/jaxernst/lasso-rpc/releases/download/v0.12.0/compose.yml --output compose.yml
+curl --fail --location https://github.com/jaxernst/lasso-rpc/releases/download/v0.13.0/compose.yml --output compose.yml
 (umask 077; printf 'SECRET_KEY_BASE=%s\nRELEASE_COOKIE=%s\n' "$(openssl rand -hex 64)" "$(openssl rand -hex 32)" > .env)
 docker compose up -d --wait
 curl --fail http://localhost:4000/api/health
@@ -56,7 +56,7 @@ gh attestation verify oci://ghcr.io/jaxernst/lasso-rpc@sha256:DIGEST \
 The signed attestation identifies the publication workflow. Platform BuildKit
 provenance records the pinned public source used for the build; the index also
 contains SBOMs. Source and publication-tooling revisions are recorded separately
-in `container-release.json`. See [Releasing](https://github.com/jaxernst/lasso-rpc/blob/v0.12.0/docs/RELEASING.md) for the verification
+in `container-release.json`. See [Releasing](https://github.com/jaxernst/lasso-rpc/blob/v0.13.0/docs/RELEASING.md) for the verification
 scope, first-publication access setup, and retry behavior.
 
 #### Custom profiles and credentials
@@ -91,7 +91,7 @@ Edit the YAML in `profiles/`, retaining a valid `public.yml`. Additional profile
 need matching filenames and frontmatter slugs: a profile with `slug: my-app` must
 be saved as `my-app.yml`. Lasso loads a profile only from a file named
 `<slug>.yml`; a file under any other name, such as `my-app.yaml`, is not loaded.
-See [Configuration](https://github.com/jaxernst/lasso-rpc/blob/v0.12.0/docs/CONFIGURATION.md)
+See [Configuration](https://github.com/jaxernst/lasso-rpc/blob/v0.13.0/docs/CONFIGURATION.md)
 for supported settings. Files must be readable by UID 10001 and directories
 traversable by that UID; host directories used for writable history must also be
 writable by UID 10001. Keep credential values in `.env` and reference them as
@@ -151,6 +151,22 @@ and reloading; application-side configuration saves need a writable mount.
    format, restore the matching backup according to its compatibility notes.
 
 Do not run `down --volumes` as an upgrade step.
+
+Upgrading from v0.12.0 to v0.13.0 needs no configuration or storage changes;
+the container upgrades with the new image alone. Check `unsupported_methods`,
+`unsupported_categories`, `capabilities.limits.max_block_range` and
+`max_block_age` on every provider: a declaration that understates what it
+actually serves now refuses the request locally instead of trying that
+provider as a last resort ([declared capabilities](/concepts/provider-selection#declared-capabilities)).
+A `role: reserved` provider now gets no head polls, identity probes or
+`newHeads` observation by default, the same rule a small `request_budget`
+already follows ([routes and reserved providers](/configuration/profiles#routes-and-reserved-providers)).
+A batch's `X-Lasso-Meta` header becomes a JSON array, one item per response
+entry, and Lasso omits it once the array passes `max_meta_header_bytes`,
+typically past two entries; use body mode for route evidence on larger
+batches ([batch metadata](/observability/request-metadata#batches)). Expect
+each request to cost a little more local work, about 3% in measured reads
+and failover.
 
 Upgrading from v0.11.0 to v0.12.0 needs a profile change only if you declared
 a chain `transactions` block: it fails to load. Rewrite it as a `sends`

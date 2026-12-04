@@ -21,7 +21,7 @@ Follow Core's quickstart in an empty directory, then copy the bundled profiles o
 
 ```bash
 mkdir lasso-routing-demo && cd lasso-routing-demo
-curl -fL https://github.com/jaxernst/lasso-rpc/releases/download/v0.12.0/compose.yml -o compose.yml
+curl -fL https://github.com/jaxernst/lasso-rpc/releases/download/v0.13.0/compose.yml -o compose.yml
 (umask 077; printf 'SECRET_KEY_BASE=%s\nRELEASE_COOKIE=%s\n' "$(openssl rand -hex 64)" "$(openssl rand -hex 32)" > .env)
 docker compose up -d --wait
 mkdir -p profiles && docker compose cp lasso:/data/config/profiles/. ./profiles
@@ -126,7 +126,7 @@ sleep 16 && stats
 {"provider":"relay","counts":{}}
 ```
 
-Only `node` sees background checks. A reserved provider receives no HTTP `eth_blockNumber` head polls unless an `eth_blockNumber` route names it. Declaring `requests_per_second` below `1` on `indexer` also disables periodic head polls, `eth_chainId` identity probes, and `newHeads` observation by default, so idle monitoring does not burn a five-a-minute cap. Setting `background_observations: false` disables periodic `eth_chainId` probes on `relay` too.
+Only `node` sees background checks. `indexer` and `relay` are reserved, so each already gets no head polls, `eth_chainId` identity probes or `newHeads` observation by default; their `requests_per_second` below `1` and `background_observations: false` are redundant with that default here, not what causes it. A reserved provider receives HTTP `eth_blockNumber` head polls only when an `eth_blockNumber` route names it, even if its own entry asked for background work back.
 
 Now send a balance read, a log query, and a signed transaction:
 
