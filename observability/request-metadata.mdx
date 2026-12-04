@@ -20,7 +20,7 @@ curl 'http://localhost:4000/rpc/ethereum?include_meta=body' \
 
 ## Metadata fields
 
-The released [metadata builder](https://github.com/jaxernst/lasso-rpc/blob/v0.12.0/lib/lasso/observability/observability.ex)
+The released [metadata builder](https://github.com/jaxernst/lasso-rpc/blob/v0.13.0/lib/lasso/observability/observability.ex)
 removes **top-level nil values**. Nested attempt fields can still be `null`.
 Treat missing optional evidence as unknown, and tolerate additional fields.
 
@@ -53,7 +53,7 @@ A channel identity contains `profile`, `provider_id`, `instance_id`, `transport`
 and `route_generation`. Instance/profile identifiers are opaque. The recorded
 attempt contains `channel`, `outcome`, `category` and `code`; successful attempts
 can have null category/code. See the released
-[request context](https://github.com/jaxernst/lasso-rpc/blob/v0.12.0/lib/lasso/core/request/request_context.ex).
+[request context](https://github.com/jaxernst/lasso-rpc/blob/v0.13.0/lib/lasso/core/request/request_context.ex).
 
 Core generates an opaque request ID when needed; its fallback is 32 lowercase
 hexadecimal characters. Do not validate all IDs against that fallback shape or
@@ -66,7 +66,7 @@ JSON response when you need this outer field: SDK methods commonly return only
 `result` and discard the envelope.
 
 These examples were generated with the v0.4.3 metadata builder and channel-history
-helpers. They show the stable base fields; v0.12.0 can add optional learning
+helpers. They show the stable base fields; v0.13.0 can add optional learning
 evidence, execution classification and attempt diagnostics. Provider identities and timings are fixed
 hermetic fixture inputs, not live performance measurements. The fixtures follow the released
 [success and failover test setup](https://github.com/jaxernst/lasso-rpc/blob/v0.4.3/test/integration/request_pipeline_integration_test.exs).
@@ -217,11 +217,24 @@ console.log({requestId: response.headers.get('x-lasso-request-id'), metadata});
 
 If the encoded metadata exceeds `max_meta_header_bytes` (default 4,096 bytes),
 Core omits `X-Lasso-Meta` and retains `X-Lasso-Request-ID`. Body mode avoids this
-metadata-header limit; it is not a promise of unlimited response size.
+metadata-header limit; it is not a promise of unlimited response size. A
+batch's array counts as one payload against this limit; see [Batches](#batches).
 
 ```elixir
 config :lasso, :observability, max_meta_header_bytes: 4096
 ```
+
+## Batches
+
+Each batch entry carries its own metadata. Body mode adds `lasso_meta` to
+every entry Lasso routed. Header mode encodes a JSON array in `X-Lasso-Meta`
+with one item per response entry, in response order, holding `null` for an
+entry answered without routing, such as an invalid one; `X-Lasso-Request-ID`
+then lists the routed entries' request IDs, separated by commas. One entry
+with two candidate providers encodes to about 1.7 KB, so the default
+`max_meta_header_bytes` usually holds two entries and drops `X-Lasso-Meta`
+from a batch of three or more; use body mode for route evidence on larger
+batches.
 
 ## Record evidence safely
 
@@ -271,7 +284,7 @@ when no routing context was created. `service_profile_id` identifies the service
 the effective route. Core currently uses the same file-profile identity for
 both fields; treat them as opaque values.
 
-HTTP batch headers expose only one item's routing context. Oversized metadata
-can be omitted. If complete per-request diagnostics are required, use individual
-HTTP requests and record missing metadata explicitly; this is a diagnostics
-choice, not a requirement for consistent reads.
+HTTP batch metadata follows the response array, one item per entry; see
+[Batches](#batches). Header mode omits `X-Lasso-Meta` when the batch's
+metadata is over the header limit; body mode carries every entry's metadata
+at any batch size.

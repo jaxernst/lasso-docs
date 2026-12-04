@@ -109,6 +109,15 @@ request carrying a signed transaction; a method's own route beats `sends`.
 only the routes that name it; every other provider is in the general pool,
 which serves requests no route covers.
 
+A reserved provider gets no head polls, chain-identity probes or `newHeads`
+observation, whatever the chain's `monitoring` defaults say, and its height
+comes from the head reads routed to it. Settings written on its own entry
+bring that work back, the same way they do for a
+[small request budget](/configuration/providers#small-request-budgets). HTTP
+head polls go through the router as a pin, so they reach a reserved provider
+only when an `eth_blockNumber` route names it; a `newHeads` subscription
+doesn't need one.
+
 A load or reload fails, naming the field, on an unknown route key, a route
 missing exactly one of `only`/`prefer`, a provider named twice, a `role`
 other than `reserved`, a route naming a provider the chain doesn't have or
@@ -121,8 +130,8 @@ A profile that still writes a chain `transactions` block fails to load.
 Replace `transactions: {providers: [relay], fallback: none}` with
 `routes: {sends: {only: [relay]}}` and `role: reserved` on each listed
 provider; `fallback: read_providers` becomes `prefer` in place of `only`.
-See the [routes configuration](https://github.com/jaxernst/lasso-rpc/blob/v0.12.0/docs/CONFIGURATION.md#routes-and-reserved-providers)
-and [routing behavior](https://github.com/jaxernst/lasso-rpc/blob/v0.12.0/docs/ROUTING.md#routes)
+See the [routes configuration](https://github.com/jaxernst/lasso-rpc/blob/v0.13.0/docs/CONFIGURATION.md#routes-and-reserved-providers)
+and [routing behavior](https://github.com/jaxernst/lasso-rpc/blob/v0.13.0/docs/ROUTING.md#routes)
 for the full contract, including the private-send example profile.
 
 ### WebSocket
