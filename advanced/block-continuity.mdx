@@ -35,6 +35,11 @@ Retries and connection setup can add latency. Protected blocks must be within
 **60 seconds or four configured block intervals**, whichever is greater;
 protection does not promise the newest block or finality.
 
+A height far above the floor is refused, so a single bad report can't move it
+ahead of the chain. On Lasso Cloud, that refusal steps aside once a second,
+independent provider also reports the height while its observation is fresh,
+so a burst of fast blocks is accepted instead of erroring.
+
 ## Reading state
 
 Ordinary `latest` balance and contract calls remain unpinned. Explicit block
