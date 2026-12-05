@@ -49,11 +49,13 @@ On `premium` and Custom profiles, send each `eth_getLogs` range whole, up to
 one response. Dense filters can still need smaller ranges. On `public`, Lasso
 sends the range whole to one provider and doesn't split it for you. On any
 profile, a range or result limit returns `-32602` with
-`data.code: "log_range_limit"`, even one reached at the deadline: split to
-`data.max_block_range` when it is set, or narrow the address or topics filter
-when `data.action` is `narrow_filter`. A deadline with no range advice, or an
-exhausted send budget (`-32007`), and rate limits (`-32005`), are retryable as
-sent. A split range shares one 16 MiB response limit and one
+`data.code: "log_range_limit"`: split to `data.max_block_range` when it is
+set, or narrow the address or topics filter when `data.action` is
+`narrow_filter`. A deadline that ends with no range advice is retryable
+(`-32007`), as is a rate limit (`-32005`); retry those as sent. Running out
+of send attempts with no range advice returns that same non-retryable
+`-32602` instead, unless a route timed out or failed, which is retryable
+(`-32007`). A split range shares one 16 MiB response limit and one
 30 second deadline ([RPC method behavior](/cloud/rpc-behavior#historical-state-and-logs)).
 Lasso learns each provider's span limit from these refusals
 and tries providers that accept a wider range first. On a Custom profile, the

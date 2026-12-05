@@ -241,13 +241,12 @@ Premium and Custom profiles split ranges. Send an `eth_getLogs` range of up to
 100,000 blocks whole: Lasso cuts it into slices each provider accepts, serves
 them one at a time inside the request and returns one response. Dense filters
 can still need smaller ranges; the table below shows what was served. The range
-shares one 16 MiB response limit and one 30 second deadline. When a range or
-result limit stops it, even one reached at the deadline, Lasso returns `-32602`
-`log_range_limit`: send parts the size of `error.data.max_block_range`, or
-narrow the address or topics filter when `error.data.action` is
-`narrow_filter`. A deadline with no range advice returns retryable `-32007`,
-and provider rate pressure retryable `-32005`; retry those unchanged. A range
-wider than 100,000 blocks goes whole to one provider. A Custom profile set to
+shares one 16 MiB response limit and one 30 second deadline. For
+`-32602 log_range_limit`, follow `error.data.action`. When
+`error.data.max_block_range` is present, send parts of that size. For
+`reduce_block_range`, reduce the block range. For `narrow_filter`, narrow the
+address or topics filter. For retryable `-32007` or `-32005`, retry unchanged.
+A range wider than 100,000 blocks goes whole to one provider. A Custom profile set to
 `log_ranges: single` is served like Public.
 
 Public sends each range whole to one provider. When a block range is wider
