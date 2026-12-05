@@ -9,6 +9,14 @@ explains it. To check what's serving right now, read `source_sha` from
 [`/api/health`](https://lasso.sh/api/health). RPC Core releases have their own
 notes on [GitHub](https://github.com/jaxernst/lasso-rpc/releases).
 
+<Update label="December 5, 2026" description="Release 348" tags={["Routing", "Streams"]}>
+
+- **[Clearer advice for dense log ranges.](/cloud/rpc-behavior)** When an `eth_getLogs` request runs out of sends or time, any suggested range size comes from a limit the provider declared or reported.
+- **[Head tracking recovers from old blocks.](/cloud/rpc-behavior)** An old local head expires so a chain can recover when providers agree on a lower, more recent block.
+- **[More efficient Streams history and live delivery.](/cloud/streams/overview)** A dense history test used six upstream reads per page. In local benchmarks with 300 logs per block, live feeds used 43% fewer runtime reductions per block, and tip pages used 83% fewer reductions per page with a 4,000-block window.
+
+</Update>
+
 <Update label="December 4, 2026" description="Release 347" tags={["Routing", "Custom profiles", "Streams"]}>
 
 - **[Less work to open upstream connections.](/cloud/rpc-behavior)** Lasso verifies upstream HTTPS connections against the operating system trust roots its providers use, reducing CPU work when opening connections.
