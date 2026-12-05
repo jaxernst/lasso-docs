@@ -9,6 +9,14 @@ explains it. To check what's serving right now, read `source_sha` from
 [`/api/health`](https://lasso.sh/api/health). RPC Core releases have their own
 notes on [GitHub](https://github.com/jaxernst/lasso-rpc/releases).
 
+<Update label="December 4, 2026" description="Release 347" tags={["Routing", "Custom profiles", "Streams"]}>
+
+- **[Less work to open upstream connections.](/cloud/rpc-behavior)** Lasso verifies upstream HTTPS connections against the operating system trust roots its providers use, reducing CPU work when opening connections.
+- **[More efficient Streams tip pages.](/cloud/streams/overview)** Pages near the chain tip use less CPU.
+- **[Clearer Custom profile health.](/cloud/custom-profiles)** The profile overview shows route gaps and providers that failed verification.
+
+</Update>
+
 <Update label="December 4, 2026" description="Release 346" tags={["Routing"]}>
 
 - **[Clearer errors for log ranges.](/cloud/rpc-behavior)** An `eth_getLogs` range request whose final slice never sends now returns its JSON-RPC error. This case previously returned HTTP 500.
