@@ -9,6 +9,12 @@ explains it. To check what's serving right now, read `source_sha` from
 [`/api/health`](https://lasso.sh/api/health). RPC Core releases have their own
 notes on [GitHub](https://github.com/jaxernst/lasso-rpc/releases).
 
+<Update label="December 6, 2026" description="Release 350" tags={["Routing"]}>
+
+- **[HTTP batch admission follows each method’s deadline.](/cloud/rpc-behavior)** When a method reaches its deadline, its slot opens for another item. If an item’s worker exits, that item gets its own error reply.
+
+</Update>
+
 <Update label="December 5, 2026" description="Release 349" tags={["Routing", "Streams"]}>
 
 - **[Stronger Streams history checks.](/cloud/streams/overview)** Streams checks history against known block hashes and rechecks which hashes still apply when the chain reorganizes.
