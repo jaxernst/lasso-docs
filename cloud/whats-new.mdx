@@ -9,6 +9,15 @@ explains it. To check what's serving right now, read `source_sha` from
 [`/api/health`](https://lasso.sh/api/health). RPC Core releases have their own
 notes on [GitHub](https://github.com/jaxernst/lasso-rpc/releases).
 
+<Update label="December 5, 2026" description="Release 349" tags={["Routing", "Streams"]}>
+
+- **[Stronger Streams history checks.](/cloud/streams/overview)** Streams checks history against known block hashes and rechecks which hashes still apply when the chain reorganizes.
+- **[Bounded Streams backfill.](/cloud/streams/overview)** Each node limits concurrent history fetches. During a short backoff, readers get a pending response instead of an error.
+- **[Fresher head checks.](/cloud/rpc-behavior)** Lasso ignores expired head references and confirmations from providers removed from the route.
+- **[Upstream error handling.](/cloud/rpc-behavior)** Lasso returns an upstream error or continues according to the ordinary failover rules. The extra check with a second upstream has been removed.
+
+</Update>
+
 <Update label="December 5, 2026" description="Release 348" tags={["Routing", "Streams"]}>
 
 - **[Clearer advice for dense log ranges.](/cloud/rpc-behavior)** When an `eth_getLogs` request runs out of sends or time, any suggested range size comes from a limit the provider declared or reported.
