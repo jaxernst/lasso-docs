@@ -145,6 +145,20 @@ was included. Your app owns signing, nonces, replacement, receipts and finality.
 Self-hosted RPC Core sends a transaction to
 [one provider only](/api/supported-methods#signed-transaction-submission).
 
+## HTTP batches
+
+Lasso admits up to four items of a batch at once, each within its own method
+deadline; `max_batch_requests` (50 by default) is the most items, running or
+queued, a batch holds at any time. When an admitted item reaches its deadline,
+its slot opens for the next queued item while Lasso keeps waiting for that
+item's result. An item still queued when its own deadline elapses returns
+retryable `-32005` `local_capacity_rejection` without being admitted: reduce
+the request size or send fewer items at once, then retry. If the process
+serving an admitted item fails outright, that item alone returns `-32000`
+`provider_error`, not retryable; the rest of the batch finishes and the
+response keeps request order. See [batch requests](/api/batch-requests) for
+the request format.
+
 ## HTTP filters
 
 Lasso rejects `eth_newFilter`, `eth_newBlockFilter`,
