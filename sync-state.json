@@ -1,7 +1,7 @@
 {
   "version": 1,
   "cloud": {
-    "observedDeployedSha": "8209de9038a43187ca5bc5c0b52eb3d67105bcf4"
+    "observedDeployedSha": "0c1db2a75d34aaaf0b253c1211338699db41e309"
   },
   "core": {
     "release": "v0.13.0",
