@@ -9,6 +9,13 @@ explains it. To check what's serving right now, read `source_sha` from
 [`/api/health`](https://lasso.sh/api/health). RPC Core releases have their own
 notes on [GitHub](https://github.com/jaxernst/lasso-rpc/releases).
 
+<Update label="December 7, 2026" description="Release 353" tags={["Custom profiles", "Reliability"]}>
+
+- **[Faster activation for global Custom profiles.](/cloud/custom-profiles)** Lasso starts activating your profile as soon as payment completes. In staging, newly paid profiles served requests about 2.6–2.9 seconds after payment in two regions.
+- **[Routing reliability.](/cloud/rpc-behavior)** Lasso recorded zero routing failures across 8,566 customer requests during a 15-minute production check.
+
+</Update>
+
 <Update label="December 7, 2026" description="Release 351" tags={["Routing", "Streams"]}>
 
 - **[Immediate follow-up block reads.](/cloud/rpc-behavior)** When a block-height request returns, Lasso can already use that height to find another provider if the next request for that block comes back empty.
