@@ -9,6 +9,14 @@ explains it. To check what's serving right now, read `source_sha` from
 [`/api/health`](https://lasso.sh/api/health). RPC Core releases have their own
 notes on [GitHub](https://github.com/jaxernst/lasso-rpc/releases).
 
+<Update label="December 7, 2026" description="Release 351" tags={["Routing", "Streams"]}>
+
+- **[Immediate follow-up block reads.](/cloud/rpc-behavior)** When a block-height request returns, Lasso can already use that height to find another provider if the next request for that block comes back empty.
+- **[Keep answers that arrived in time.](/cloud/rpc-behavior)** Lasso can return an upstream answer it accepted within the request deadline to a client that's still waiting.
+- **[Fewer upstream reads between blocks.](/cloud/streams/overview)** In a three-provider test, Streams went from three head reads to one per idle check. When a provider has already shown a different hash at the current height, Streams keeps checking for the replacement.
+
+</Update>
+
 <Update label="December 6, 2026" description="Release 350" tags={["Routing"]}>
 
 - **[HTTP batch admission follows each method’s deadline.](/cloud/rpc-behavior)** When a method reaches its deadline, its slot opens for another item. If an item’s worker exits, that item gets its own error reply.
