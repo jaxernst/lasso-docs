@@ -9,6 +9,13 @@ explains it. To check what's serving right now, read `source_sha` from
 [`/api/health`](https://lasso.sh/api/health). RPC Core releases have their own
 notes on [GitHub](https://github.com/jaxernst/lasso-rpc/releases).
 
+<Update label="December 8, 2026" description="Release 355" tags={["Streams"]}>
+
+- **[Buy log streams with stablecoins.](/cloud/streams/overview)** Agents can now buy log streams for Ethereum, Base and Arbitrum with stablecoin payments.
+- **[Streams billing on reconnect.](/cloud/streams/overview)** A complete page is billable once the server finishes writing it. If you disconnect before reading that page and receive it after resuming, both deliveries are billable.
+
+</Update>
+
 <Update label="December 8, 2026" description="Release 354" tags={["Streams", "Reliability"]}>
 
 - **[Streams retry responses identify the limit.](/cloud/streams/overview)** A `429` response now distinguishes the per-account stream limit (`account_streams`) from the server queue limit (`node_streams`). Both include `Retry-After: 60`. For an account limit, stop reading one of your streams so its queue can close. For a server queue limit, wait before retrying.
