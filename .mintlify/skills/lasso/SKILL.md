@@ -654,7 +654,7 @@ Both transports deliver the same pages. To read one:
 | 403 | `not_entitled` | Use a key from an account with Streams access |
 | 404 | `chain_not_served` | A chain supported by Streams |
 | 409 | `resync_required` | Rebuild this source from your own start block; this is not a transient upstream failure |
-| 429 | `too_many_readers`, `rate_limit_exceeded` | Back off, honoring `Retry-After`; close extra readers for the per-key limit. Reason `node_capacity` means the node reached 300 in-flight Streams requests; retry after 5 seconds |
+| 429 | `too_many_readers`, `rate_limit_exceeded` | Back off, honoring `Retry-After`; close extra readers for the per-key limit. Reason `node_capacity` means the node reached 300 in-flight Streams requests; retry after 5 seconds. On `account_streams`, stop reading one of your streams so its buffers can close. On `node_streams`, wait before retrying |
 | 503 | `chain_unavailable` | Retry the same `from` after `Retry-After` (always 1–30 s) |
 
 `through`, `safe` and `finalized` identify blocks by number and hash; marks may
@@ -859,8 +859,9 @@ its last read. A `from=latest` request's buffer lasts only as long as that
 request or SSE connection. A node holds at most 16 buffers across all callers,
 so it can refuse a new start, `from=latest` included, even while you read one
 stream. The stream's account slot frees when its last buffer closes. Both limits
-return `429 rate_limit_exceeded` with reason `busy`; retry the same `from` after
-`Retry-After`.
+return `429 rate_limit_exceeded` with `Retry-After: 60`, the idle window for a
+numeric or cursor buffer. On `account_streams`, stop reading one of your streams
+so its buffers can close. On `node_streams`, wait before retrying the same `from`.
 The node also caps in-flight Streams requests at 300.
 At that cap, `429 too_many_readers` has reason `node_capacity` and `Retry-After: 5`;
 retry after five seconds. Account request-rate limits and key revocation also apply.
@@ -876,10 +877,13 @@ Streams bills the account wallet; Pro included usage covers RPC.
 
 ### Streams billing delivery boundary
 
-Streams bills complete pages successfully written to the connection by the
-server, not client acknowledgments. A fully written SSE frame can be billable
-even if a disconnect prevents the client from consuming it. Truncated or failed
-page writes are free; successful replay deliveries bill again.
+Streams bills a page when the server finishes writing it to your connection,
+not when you read it. When you close an SSE stream, the server may already have
+written the next page; that page is billed even though you never read it. When
+you resume from your saved cursor, you receive those events again and they bill
+again. Expect about one page of extra events per disconnect, plus any pages that
+had already reached your side unread when you closed. Truncated or failed page
+writes are free.
 
 ### Saved streams and usage
 

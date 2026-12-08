@@ -53,9 +53,12 @@ one event. Empty pages, errors, keepalives and blocks scanned are free. Empty
 pages do not activate a day. Passive dashboard samples are free; the Test reader
 uses the billable public endpoint. The beta has no free interactive reads.
 
-Billing records complete pages successfully written by the server, not client
-acknowledgments. A fully written frame may be billable even if you disconnect
-before consuming it. Failed or truncated writes are free; replay deliveries bill again.
+Billing records a page when the server finishes writing it to your connection,
+not when you read it. Closing an SSE stream can leave one already-written page
+billed even though you never read it, and resuming from your saved cursor
+delivers those events again and bills again — expect about one page of extra
+events per disconnect, plus any pages that had already reached your side
+unread when you closed. Failed or truncated writes are free.
 
 ## Limits
 
