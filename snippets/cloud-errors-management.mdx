@@ -20,6 +20,7 @@
 | `already_subscribed` | 409 | Use Custom profiles directly; no purchase is needed. |
 | `beneficiary_conflict` | 409 | Don't pay again. Keep the purchase ID and signed payment, report the key with POST /api/v1/feedback so its owner can be reconciled, then retry the same request. |
 | `custom_payment_due` | 409 | Resolve the subscription's payment in billing settings at /account; the link is still unused. |
+| `early_access_full` | 409 | Nothing was charged. Ask for access with POST /api/v1/feedback. |
 | `key_limit` | 409 | Revoke an unused key before creating another. |
 | `payment_conflict` | 409 | Check the first payment at its status_url; never sign a second payment while one is pending. |
 | `payment_failed` | 409 | Repeat the request without payment for a fresh challenge. |
