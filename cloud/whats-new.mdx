@@ -9,6 +9,13 @@ explains it. To check what's serving right now, read `source_sha` from
 [`/api/health`](https://lasso.sh/api/health). RPC Core releases have their own
 notes on [GitHub](https://github.com/jaxernst/lasso-rpc/releases).
 
+<Update label="December 8, 2026" description="Release 354" tags={["Streams", "Reliability"]}>
+
+- **[Streams retry responses identify the limit.](/cloud/streams/overview)** A `429` response now distinguishes the per-account stream limit (`account_streams`) from the server queue limit (`node_streams`). Both include `Retry-After: 60`. For an account limit, stop reading one of your streams so its queue can close. For a server queue limit, wait before retrying.
+- **[Global block continuity](/advanced/block-continuity)** keeps its regional membership when a server is replaced in the same region.
+
+</Update>
+
 <Update label="December 7, 2026" description="Release 353" tags={["Custom profiles", "Reliability"]}>
 
 - **[Global Custom profiles go live in about 3 seconds.](/cloud/custom-profiles)** Once an activation is saved, every region is notified right away. In staging, newly activated global profiles served requests 2.6–2.9 seconds later in two regions.
