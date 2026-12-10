@@ -81,7 +81,11 @@ routing outcomes:
 
 <RpcErrors />
 
-Provider errors keep their code, message and data. When every eligible
+Provider errors keep their code, message and data, except that an
+unclassified error from a Lasso-managed provider whose configuration carries
+a credential returns its code with the message "Upstream request failed" and
+only Lasso's own `data` hints, so an upstream echo of a key never reaches
+you. When every eligible
 provider fails, the final JSON-RPC error arrives in an HTTP 200 response. A
 provider-reported `eth_getLogs` range limit tries the remaining candidates
 with the unchanged query first; only once none of them serve it does Lasso
