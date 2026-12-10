@@ -9,6 +9,12 @@ explains it. To check what's serving right now, read `source_sha` from
 [`/api/health`](https://lasso.sh/api/health). RPC Core releases have their own
 notes on [GitHub](https://github.com/jaxernst/lasso-rpc/releases).
 
+<Update label="December 10, 2026" description="Release 357">
+
+dependency security update
+
+</Update>
+
 <Update label="December 9, 2026" description="Release 356" tags={["Routing", "Reliability"]}>
 
 - **[Keyed RPC retry guidance.](/cloud/rpc-behavior)** When a keyed RPC request returns a temporary-unavailability `503` because the node is starting or cannot check the key, use the `Retry-After` header to time your retry.
