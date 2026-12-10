@@ -200,7 +200,11 @@ then each chain's activated fork.
   receipts or logs, so new fork fields and chain extensions reach your app
   unchanged.
 - **Upstream errors keep their `code`, `message` and `data`**, even when the
-  provider sent them with an HTTP 4xx or 5xx. HTML, gateway text and other
+  provider sent them with an HTTP 4xx or 5xx, except that an unclassified
+  error from a Lasso-managed provider whose configuration carries a
+  credential returns its code with the message "Upstream request failed"
+  and only Lasso's own `data` hints, so an upstream echo of a key never
+  reaches you. HTML, gateway text and other
   transport failures are treated as provider failures and can fail over. When
   Lasso's own retry budget runs out across several providers without a usable
   response, it returns its own sanitized error instead; see
