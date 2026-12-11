@@ -9,9 +9,11 @@ explains it. To check what's serving right now, read `source_sha` from
 [`/api/health`](https://lasso.sh/api/health). RPC Core releases have their own
 notes on [GitHub](https://github.com/jaxernst/lasso-rpc/releases).
 
-<Update label="December 11, 2026" description="Release 358" tags={["Privacy", "Errors"]}>
+<Update label="December 11, 2026" description="Release 358" tags={["Routing", "Reliability"]}>
 
-- **[Premium and credentialed Public replies mask provider credentials.](/cloud/reference/signals-and-errors#rpc-errors)** Lasso now projects every Premium reply, and every reply from a Public provider whose configuration carries a credential, at delivery: reverts and standard JSON-RPC errors keep their wording, any other provider refusal reads "Upstream request failed", and a key anywhere in the provider's URL is withheld. `web3_clientVersion` returns `Lasso/v<version>` instead of the node's own version string.
+- [RPC error messages](/cloud/rpc-behavior) mask more credential text while preserving error codes.
+- Lasso checks chain freshness sooner when a node starts.
+- Routing follows profile edits more reliably when reads are already in flight.
 
 </Update>
 
