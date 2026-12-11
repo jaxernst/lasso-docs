@@ -199,15 +199,17 @@ then each chain's activated fork.
 - **Results pass through.** Lasso doesn't rebuild blocks, transactions,
   receipts or logs, so new fork fields and chain extensions reach your app
   unchanged.
-- **Upstream errors keep their `code`, `message` and `data`**, even when the
-  provider sent them with an HTTP 4xx or 5xx, except that an unclassified
-  error from a Lasso-managed provider whose configuration carries a
-  credential returns its code with the message "Upstream request failed"
-  and only Lasso's own `data` hints, so an upstream echo of a key never
-  reaches you. HTML, gateway text and other
-  transport failures are treated as provider failures and can fail over. When
-  Lasso's own retry budget runs out across several providers without a usable
-  response, it returns its own sanitized error instead; see
+- **Upstream errors keep their `code`, `message` and `data`** on Custom
+  routes and on a Public provider without a credential, even when the
+  provider sent them with an HTTP 4xx or 5xx. On Premium, and on a Public
+  provider whose configuration carries a credential, Lasso projects the
+  reply at delivery instead: the code stays, credential-shaped wording is
+  masked, reverts and standard JSON-RPC errors keep their message, and any
+  other provider refusal returns "Upstream request failed". HTML, gateway
+  text and other transport failures are treated as provider failures and
+  can fail over. When Lasso's own retry budget runs out across several
+  providers without a usable response, it returns its own sanitized error
+  instead; see
   [response signals and errors](/cloud/reference/signals-and-errors#rpc-errors).
 - **Parameters.** EIP-1898 block selectors need exactly one of `blockNumber` or
   `blockHash`, and `requireCanonical` only with `blockHash`. An EIP-234
