@@ -81,16 +81,33 @@ routing outcomes:
 
 <RpcErrors />
 
-Provider errors keep their code, message and data, except that an
-unclassified error from a Lasso-managed provider whose configuration carries
-a credential returns its code with the message "Upstream request failed" and
-only Lasso's own `data` hints, so an upstream echo of a key never reaches
-you. When every eligible
-provider fails, the final JSON-RPC error arrives in an HTTP 200 response. A
-provider-reported `eth_getLogs` range limit tries the remaining candidates
-with the unchanged query first; only once none of them serve it does Lasso
-return `-32602` with `data.reason: "log_range_too_large"` and `data.action:
-"reduce_block_range"`. Split the range and retry.
+Provider errors keep their code, message and data on Custom routes and on
+Public providers without a credential. On Premium (including answers served
+through Public fallback), and on a Public provider whose configuration
+carries a credential, Lasso projects the reply at delivery, for both
+successful calls and errors, over HTTP and WebSocket:
+
+- Confirmed reverts, recognized revert markers and the revert reason keep
+  their original wording.
+- Standard JSON-RPC errors, invalid-parameter errors, method-not-found
+  errors and client-matched transaction rejections keep their wording.
+- Any other provider refusal returns the message "Upstream request failed"
+  with only Lasso's own `data` hints (`retryable`, `next_action`,
+  `request_id` and `retry_after_ms` when applicable), so an upstream echo of
+  a key never reaches you.
+- Every projected reply masks configured API keys, identity headers, URL
+  userinfo and any URL path segment or query value of at least eight bytes,
+  so a key anywhere in the provider's URL is withheld.
+- `web3_clientVersion` returns `Lasso/v<version>` instead of the node's own
+  version string. Other node-specific result fields, revert wording,
+  nonstandard error codes and WebSocket notification frames can still be
+  visible and can still identify a supplier.
+
+When every eligible provider fails, the final JSON-RPC error arrives in an
+HTTP 200 response. A provider-reported `eth_getLogs` range limit tries the
+remaining candidates with the unchanged query first; only once none of them
+serve it does Lasso return `-32602` with `data.reason: "log_range_too_large"`
+and `data.action: "reduce_block_range"`. Split the range and retry.
 
 When Lasso's own retry budget for a read runs out across several providers
 without a usable response, it returns its own error instead of the last
