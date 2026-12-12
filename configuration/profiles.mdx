@@ -22,9 +22,6 @@ chains:
     monitoring:
       lag_alert_threshold_blocks: 5
 
-    selection:
-      archival_threshold: 128
-
     websocket:
       subscribe_new_heads: true
       new_heads_timeout_ms: 35000
@@ -72,11 +69,12 @@ reference does not disable another profile's observations.
 
 ### Selection
 
-Controls archival routing.
-
-| Field | Type | Default | Description |
-|-------|------|---------|-------------|
-| `archival_threshold` | integer | 128 | Blocks before data is considered "archival". Requests for blocks older than `head - threshold` are only routed to archival providers |
+Declare history per provider with
+[`capabilities.limits.history_from`](/configuration/capabilities) instead.
+Existing YAML can still set `selection.archival_threshold` (default 128
+blocks); it feeds a provider's `archival: false` flag when that provider sets
+no explicit `history_from`. An explicit `history_from` on a provider takes
+precedence over the chain's `archival_threshold` for that provider.
 
 `max_lag_blocks` was removed in v0.9.0. A profile that still sets it keeps
 loading; the field has no effect, and each load logs a warning naming the
@@ -130,8 +128,8 @@ A profile that still writes a chain `transactions` block fails to load.
 Replace `transactions: {providers: [relay], fallback: none}` with
 `routes: {sends: {only: [relay]}}` and `role: reserved` on each listed
 provider; `fallback: read_providers` becomes `prefer` in place of `only`.
-See the [routes configuration](https://github.com/jaxernst/lasso-rpc/blob/v0.13.0/docs/CONFIGURATION.md#routes-and-reserved-providers)
-and [routing behavior](https://github.com/jaxernst/lasso-rpc/blob/v0.13.0/docs/ROUTING.md#routes)
+See the [routes configuration](https://github.com/jaxernst/lasso-rpc/blob/v0.14.0/docs/CONFIGURATION.md#routes-and-reserved-providers)
+and [routing behavior](https://github.com/jaxernst/lasso-rpc/blob/v0.14.0/docs/ROUTING.md#routes)
 for the full contract, including the private-send example profile.
 
 ### WebSocket

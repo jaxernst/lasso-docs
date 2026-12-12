@@ -21,7 +21,7 @@ Follow Core's quickstart in an empty directory, then copy the bundled profiles o
 
 ```bash
 mkdir lasso-routing-demo && cd lasso-routing-demo
-curl -fL https://github.com/jaxernst/lasso-rpc/releases/download/v0.13.0/compose.yml -o compose.yml
+curl -fL https://github.com/jaxernst/lasso-rpc/releases/download/v0.14.0/compose.yml -o compose.yml
 (umask 077; printf 'SECRET_KEY_BASE=%s\nRELEASE_COOKIE=%s\n' "$(openssl rand -hex 64)" "$(openssl rand -hex 32)" > .env)
 docker compose up -d --wait
 mkdir -p profiles && docker compose cp lasso:/data/config/profiles/. ./profiles

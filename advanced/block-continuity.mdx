@@ -19,10 +19,15 @@ Applies to:
 
 ## What to expect
 
-After a protected response returns block 100, the next request on the same
-running Lasso server returns **100 or higher, or an error**, even if the upstream
-provider changes. The next request must start after the previous response
-finishes; overlapping requests can finish out of order.
+A protected response on the same running Lasso server stays **at or above the
+live floor, or returns an error**, even if the upstream provider changes. The
+floor expires once its block age exceeds the agreement window plus one
+block time; after expiry, a lower head can be served if it is younger than
+that window or its timestamp is strictly newer than the floor's. A floor
+installed with a missing or future-dated timestamp ages from installation,
+and a future-dated floor needs a strictly newer timestamp before it accepts a
+lower head. The next request must start after the previous response finishes;
+overlapping requests can finish out of order.
 
 All callers using the same profile and chain share this protection. After a
 server switch or restart, recovery is **best effort**: a lower height remains
@@ -35,10 +40,20 @@ Retries and connection setup can add latency. Protected blocks must be within
 **60 seconds or four configured block intervals**, whichever is greater;
 protection does not promise the newest block or finality.
 
-A height far above the floor is refused, so a single bad report can't move it
-ahead of the chain. On Lasso Cloud, that refusal steps aside once a second,
-independent provider also reports the height while its observation is fresh,
-so a burst of fast blocks is accepted instead of erroring.
+A fresh, qualified reference head limits how far a local answer can advance;
+the limit includes an agreement band plus elapsed-block credit from the
+configured cadence, capped at 20 blocks, widened when three independent
+upstreams report recent, agreeing cadence windows (windows agree when the
+slowest block time is at most twice the fastest). A height above that limit
+is refused with `head_above_reference`, so a single bad report can't move the
+floor ahead of the chain, until a fresh report from an independent upstream
+supports it within the same band; the refusal's error data names the
+answered height, the reference height, the band, and `reference_credit`, the
+number of elapsed blocks the decision allowed. This lets a burst of fast
+blocks be accepted once another upstream corroborates it, instead of
+erroring indefinitely. On Lasso Cloud, the equivalent refusal steps aside
+once a second, independent provider also reports the height while its
+observation is fresh.
 
 ## Reading state
 

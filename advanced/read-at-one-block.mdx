@@ -34,12 +34,14 @@ JSON-RPC batch, put the selector on **every item**.
 
 - Providers must support [block-hash selectors](https://eips.ethereum.org/EIPS/eip-1898)
   and retain the requested state. Lasso preserves the hash through retries.
-- Lasso sends block-hash state reads only to archival providers, because a
-  hash's age is unknown before dispatch. In RPC Core, a chain with no provider
-  declared archival rejects them with
-  [`archive_required`](/api/error-codes#core-routing-exhaustion); on Lasso
-  Cloud, a profile without one fails them instead of reaching a provider that
-  may lack the state.
+- A hash's age is unknown before dispatch, so in RPC Core a block-hash state
+  read keeps every otherwise eligible provider: one with full or undeclared
+  history for the resource goes first, and one with finite declared history
+  is tried as a fallback rather than excluded. A provider that lacks the
+  requested state still returns its own upstream error; declare
+  [`history_from`](/configuration/capabilities) on every provider you qualify
+  to keep deferral accurate. On Lasso Cloud, a profile without a qualified
+  provider fails these reads instead of reaching one that may lack the state.
 - `requireCanonical: true` asks the provider to reject a block it knows was
   removed from the canonical chain. It does not guarantee finality or prove
   execution correctness.

@@ -36,6 +36,20 @@ Recovery after a provider failure is bounded and can terminate the connection
 explicitly; [WebSocket subscriptions](/advanced/websocket-subscriptions) defines
 it and what your application must checkpoint.
 
-WebSocket batching is not part of the advertised interface. Ordinary RPC execution still follows the [method safety contract](/api/supported-methods).
+Ordinary RPC execution still follows the [method safety contract](/api/supported-methods).
+
+## Batches
+
+Send a JSON-RPC array in one text frame. The same `max_batch_requests` limit
+as HTTP applies (50 items by default). Lasso returns one array in request
+order and omits notification entries; a batch of only notifications produces
+no reply frame. `eth_subscribe` and `eth_unsubscribe` require unary messages
+and return a per-item error inside a batch. A WebSocket batch runs one item
+at a time, and the connection stays available for other messages while it
+runs; HTTP runs up to four items at a time per batch.
+
+```json
+[{"jsonrpc":"2.0","method":"eth_chainId","id":1},{"jsonrpc":"2.0","method":"eth_blockNumber","id":2}]
+```
 
 For a public deployment, terminate TLS to provide `wss://` and protect the endpoint through your network or reverse proxy. Core does not authenticate clients.

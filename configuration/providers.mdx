@@ -14,7 +14,6 @@ providers:
     priority: 2
     url: "https://eth.llamarpc.com"
     ws_url: "wss://eth.llamarpc.com"
-    archival: true
     subscribe_new_heads: true
     capabilities:
       limits:
@@ -28,7 +27,6 @@ providers:
 | `priority` | integer | No | Lower = higher priority. Used by `:priority` strategy and as tiebreaker |
 | `url` | string | Yes* | HTTP RPC endpoint URL |
 | `ws_url` | string | No | WebSocket RPC endpoint URL. Required for subscriptions |
-| `archival` | boolean | No | Whether this provider serves historical data (default: true) |
 | `subscribe_new_heads` | boolean | No | Override chain-level `subscribe_new_heads` for this provider |
 | `role` | string | No | `reserved` takes this provider out of the chain's general pool; it serves only the [routes](/configuration/profiles#routes-and-reserved-providers) that name it |
 | `request_budget` | map | No | Cap on what each node sends this upstream: `requests_per_second` and an optional `burst` (see [outbound request budget](#outbound-request-budget)) |
@@ -42,6 +40,11 @@ providers:
 
 *At least one of `url` or `ws_url` is required. A provider with only a `ws_url`
 serves requests over WebSocket; omit `url` rather than setting it to `null`.
+
+Declare historical depth with
+[`capabilities.limits.history_from`](/configuration/capabilities#provider-capabilities).
+Existing YAML can still set a provider's `archival` boolean; it still loads,
+but an explicit `history_from` on the same provider takes precedence.
 
 ## Outbound request budget
 
@@ -184,9 +187,9 @@ Provider declarations describe intended support; validate the exact method, para
 
 ## Chainstack template
 
-RPC Core includes a [Chainstack profile template](https://github.com/jaxernst/lasso-rpc/blob/v0.13.0/config/examples/chainstack.yml)
+RPC Core includes a [Chainstack profile template](https://github.com/jaxernst/lasso-rpc/blob/v0.14.0/config/examples/chainstack.yml)
 for Ethereum, Base and Arbitrum. Set `CHAINSTACK_MULTICHAIN_TOKEN`, copy the
 template into your profiles directory and reload. Use
 `/rpc/profile/chainstack/priority/:chain` to keep Chainstack primary with public
 fallbacks. Review its historical and log-span declarations against your plan;
-see the released [template setup](https://github.com/jaxernst/lasso-rpc/blob/v0.13.0/docs/CONFIGURATION.md#chainstack).
+see the released [template setup](https://github.com/jaxernst/lasso-rpc/blob/v0.14.0/docs/CONFIGURATION.md#chainstack).
