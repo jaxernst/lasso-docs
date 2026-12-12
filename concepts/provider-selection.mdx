@@ -14,19 +14,23 @@ Configured routes → Eligible channels → Strategy rank → Health tiers → L
 ## Eligibility
 
 Selection considers the requested transport, channel availability, circuit and
-rate-limit state, head observations, declared archival support, method
-capabilities and explicit exclusions. A configured WebSocket URL alone does not
-establish a connected transport. Method support and parameter limits can differ
-between providers and transports.
+rate-limit state, head observations, declared history, method capabilities and
+explicit exclusions. A configured WebSocket URL alone does not establish a
+connected transport. Method support and parameter limits can differ between
+providers and transports.
 
-Historical age is inferred where the request and available head evidence allow
-it. A numeric selector older than `archival_threshold` requires a declared
-archival provider; one whose age cannot be established does not. A state read
-selected by block hash (EIP-1898) always requires a declared archival provider,
-because its age is unknown before dispatch. Without one, Core returns a
-non-retriable [`archive_required`](/api/error-codes#core-routing-exhaustion)
-error without contacting an upstream. An `archival: true` flag is configuration,
-not measured proof of state, receipts, logs or every selector shape.
+Declared age limits use a fresh, qualified head from the request's own
+profile; an uncorroborated, ambiguous, missing, or stale head leaves the age
+unknown and keeps a provider's age-limited history eligible. An absolute
+`{block: N}` floor still applies to a known block height without a head
+reference. A state read selected by block hash (EIP-1898) keeps every
+otherwise eligible provider, because the age of a hash selector is unknown
+before dispatch. Within an availability tier, providers with full or
+undeclared history for the resource go first, and providers with finite
+declared history for it are deferred behind them, not excluded; an explicit
+provider pin still goes first when eligible, including when the pin allows
+failover. A provider's `history_from` declaration is configuration, not
+measured proof of state, receipts, logs or every selector shape.
 
 ### Declared capabilities
 
@@ -35,24 +39,44 @@ whose `unsupported_methods`, `unsupported_categories` or declared `limits` rule
 out a request is never sent it. When they rule out every candidate, Lasso
 answers the request itself, before admission and before any `request_budget`
 token is spent: a method every provider declares unsupported returns
-`-32601`; an `eth_getLogs` range above every declared `max_block_range`
-returns the [range error](/api/error-codes#large-eth_getlogs-queries) with
-the largest declared cap; a block older than every declared `max_block_age`
-returns [`archive_required`](/api/error-codes#core-routing-exhaustion) with
-the largest declared age.
+`-32601`; for an `eth_getLogs` request, Lasso considers the method-capable
+providers whose declared history permits the range, and if the range exceeds
+every remaining provider's `max_block_range`, returns the
+[range error](/api/error-codes#large-eth_getlogs-queries) with the largest of
+those caps; a block known to predate the declared `history_from` of every
+method-capable candidate returns
+[`archive_required`](/api/error-codes#core-routing-exhaustion). A block-hash
+selector's age is unknown, so it is never known to predate a declared depth
+and this refusal does not apply to it.
 
-This decision runs once, before selection, from the providers the request's
-route allows, so circuit breakers and budgets never change the answer, and it
-also holds when every circuit is open. A provider with no declaration against
-the request that is passed over for an open circuit breaker or an empty
-budget keeps its ordinary, retryable error, since it could serve the request
-later. A direct provider pin is checked against the pinned provider's
-declarations alone; a pin that allows failover goes on to the other providers
-instead of sending its own provider a request its declarations refuse. A
-wrong declaration refuses requests the provider could serve; correct the
-declaration rather than relying on a fallback. Probe-observed and learned
-limits differ: they defer a route and keep it as a last resort — see
+This decision runs from the providers the request's route allows, so circuit
+breakers and budgets never change the answer, and it also holds when every
+circuit is open. A provider with no declaration against the request that is
+passed over for an open circuit breaker or an empty budget keeps its ordinary,
+retryable error, since it could serve the request later. A direct provider pin
+is checked against the pinned provider's declarations alone; a pin that allows
+failover goes on to the other providers instead of sending its own provider a
+request its declarations refuse. A wrong declaration refuses requests the
+provider could serve; correct the declaration rather than relying on a
+fallback. Probe-observed and learned limits differ: without a resource
+declaration, a learned refusal can move a provider behind its peers; a
+resource declaration takes precedence over learned refusal evidence. See
 [provider learning](/concepts/provider-learning).
+
+### Missing-block failover
+
+After a block-not-available error on a replay-safe client read with an
+explicit numeric block (`eth_call`, `eth_getBalance`, `eth_getCode`,
+`eth_getProof`, `eth_getStorageAt` and `eth_getTransactionCount`), Lasso
+examines up to eight candidates from the current source. It moves candidates
+whose fresh head is still below the block to the end of that window when
+another candidate has fresh evidence that it reached the block; routes with
+unknown or stale evidence, or a head-hash disagreement, keep their order
+relative to routes that reached the block. Deferred routes stay available for
+ordinary failover, under the same admission checks, deadline and dispatch
+budget. A valid `null` block or empty logs answer can instead use the
+separate one-send missing-block recovery, which an upstream error leaves
+available.
 
 A route that background head rounds measure behind the other upstreams is
 deferred, not excluded, for requests that need the moving head; its need comes
@@ -74,23 +98,21 @@ what you have qualified.
 chains:
   ethereum:
     chain_id: 1
-    selection:
-      archival_threshold: 128
     providers:
       - id: local_node
         url: http://127.0.0.1:8545
-        archival: true
         capabilities:
           unsupported_methods:
             - debug_traceTransaction
           limits:
             max_block_range: 1000
+            history_from: genesis
 ```
 
-`selection` belongs under the chain. The profile body accepts only the `chains`
-mapping. A `routing.method_overrides` block is not supported. See the released
-[file schema](https://github.com/jaxernst/lasso-rpc/blob/v0.13.0/lib/lasso/config/file_schema.ex)
-and [configuration reference](https://github.com/jaxernst/lasso-rpc/blob/v0.13.0/docs/CONFIGURATION.md#provider-capabilities).
+The profile body accepts only the `chains` mapping. A
+`routing.method_overrides` block is not supported. See the released
+[file schema](https://github.com/jaxernst/lasso-rpc/blob/v0.14.0/lib/lasso/config/file_schema.ex)
+and [configuration reference](https://github.com/jaxernst/lasso-rpc/blob/v0.14.0/docs/CONFIGURATION.md#provider-capabilities).
 
 ## Strategy ranking
 

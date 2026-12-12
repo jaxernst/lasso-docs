@@ -6,10 +6,10 @@ description: Declare method restrictions, historical limits, and provider error 
 ## Provider Capabilities
 
 Capabilities declare what a provider supports and its limits. Lasso validates
-these declarations at startup and reload. `unsupported_methods`,
-`unsupported_categories` and `limits.block_age_methods` must be lists: use `[]`
-for no declarations. A field left as YAML `null` fails validation; a rejected
-reload keeps the previous configuration.
+these declarations at startup and reload. `unsupported_methods` and
+`unsupported_categories` must be lists: use `[]` for no declarations. A field
+left as YAML `null` fails validation; a rejected reload keeps the previous
+configuration.
 
 ```yaml
 capabilities:
@@ -17,8 +17,7 @@ capabilities:
   unsupported_methods: [eth_getLogs]
   limits:
     max_block_range: 10000
-    max_block_age: 1000
-    block_age_methods: [eth_call, eth_getBalance]
+    history_from: {state: {age: 1000}, logs: genesis}
   error_rules:
     - code: 35
       category: capability_violation
@@ -31,9 +30,14 @@ capabilities:
 | `unsupported_categories` | list | Method categories this provider doesn't support (e.g., `debug`, `trace`) |
 | `unsupported_methods` | list | Specific methods this provider doesn't support |
 | `limits.max_block_range` | integer | Max block range for `eth_getLogs` |
-| `limits.max_block_age` | integer | Max block age for state methods (pruned provider) |
-| `limits.block_age_methods` | list | Methods subject to `max_block_age`; each must take a block number parameter, such as `eth_call`, `eth_getBalance`, `eth_getStorageAt` or `eth_getBlockByNumber` |
+| `limits.history_from` | depth or map | Earliest available history for each declared resource |
 | `error_rules` | list | Provider-specific error classification overrides (first match wins) |
+
+`history_from` takes one depth for every resource, or a map with entries for
+`state` (including proofs), `logs`, `blocks` (including receipts), `trace`,
+and `debug`. A depth is `genesis` for full history, `{block: N}` for block `N`
+onward, or `{age: N}` for a window extending `N` blocks behind the qualified
+head.
 
 When `capabilities` is omitted, defaults to permissive (only `local_only` methods blocked, no limits).
 
@@ -58,10 +62,17 @@ token is spent, and the error names the declared fact; see
 wrong declaration refuses requests the provider could actually serve, so
 correct the declaration rather than relying on a fallback.
 
-`max_block_age` reads the request's block number parameter, so it can't limit
-`eth_getLogs`; cap log queries with `max_block_range`. Startup and reload reject
-a `block_age_methods` entry whose method has no readable block number parameter,
-and the error says to remove it.
+An explicit depth excludes reads known to be older than that depth. For a
+block-hash selector, the age is unknown, so a declared depth cannot exclude
+it; see [history ranking](/concepts/provider-selection#declared-capabilities).
+
+Existing YAML can still declare `selection.archival_threshold`, `archival`,
+`max_block_age` and `block_age_methods`; an explicit `history_from` takes
+precedence for the whole provider. Otherwise, `archival: false` sets an age
+limit on every resource using the chain's `selection.archival_threshold`
+(default 128 blocks), and a true or omitted flag leaves history undeclared
+unless a method limit supplies a depth. Prefer `history_from`: it declares
+each resource independently instead of one flag or age for all of them.
 
 
 These declarations constrain routing; they are not a proof of universal upstream compatibility. Test representative successful requests and known failure cases before relying on a provider-specific rule. Use the narrowest reliable match. Provider APIs, plans, and error messages can change.
