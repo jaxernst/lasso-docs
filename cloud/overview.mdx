@@ -66,9 +66,10 @@ Lasso routes requests; your app keeps the parts that depend on its own state:
 ## How you pay
 
 Premium requests are priced in USD by method and strategy, drawn first from
-included usage, then from the account's balance. An account that has paid
-keeps serving on public providers for 30 days if its balance runs out. An
-account a person has joined gets a free monthly allowance on public providers.
+included usage, then from the account's balance. When both run out on a previously
+paid account, Lasso routes new calls to free providers for a
+[30-day grace window](/cloud/balance-and-fallback). A sponsored account also
+gets a monthly allowance on those providers.
 See [serving access and pricing](/cloud/serving-access-and-pricing).
 
 ## Two ways in, one account

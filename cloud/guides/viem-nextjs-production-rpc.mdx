@@ -66,7 +66,7 @@ Each method has a flat compute-unit (CU) rate at $0.000005 per CU, multiplied by
 | load-balanced | 6M | $30 | inside Pro's 10M included CU, $20 a month |
 | balanced-fast | 7.5M | $37.50 | inside Pro's 10M included CU, $20 a month |
 
-A new key starts with a $0.025 balance. To fund it, subscribe to Pro from the dashboard after claiming, or add credit with `POST /api/v1/accounts/<id>/credit`, which any x402 or MPP client can pay. Other methods have their own rates; every method's price per strategy is in [agent.json](https://lasso.sh/agent.json). A paid account keeps serving on public providers for 30 days if its balance runs out, so the app doesn't go dark on an empty balance.
+A new key starts with a $0.025 balance. To fund it, subscribe to Pro from the dashboard after claiming, or add credit with `POST /api/v1/accounts/<id>/credit`, which any x402 or MPP client can pay. Other methods have their own rates; every method's price per strategy is in [agent.json](https://lasso.sh/agent.json). When paid funds run out, new calls use free providers for a [30-day grace window](/cloud/balance-and-fallback). Watch for `x-lasso-fallback: payment` and slow down if you get HTTP 429.
 
 ## 5. Check it
 
