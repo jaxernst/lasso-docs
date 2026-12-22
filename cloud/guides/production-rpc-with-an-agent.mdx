@@ -118,8 +118,9 @@ keeps working, and you appear in their dashboard under **Agents**.
 - Where each key is installed, and which pool and strategy each call site uses.
 - The balance you added and the approximate cost per day at current traffic
   (sum `x-lasso-usd`, or read `usage` on each key).
-- That if the balance runs out, the app keeps serving on public providers for
-  30 days and the account shows when that window ends.
+- When paid funds run out, new calls including signed transactions use free
+  providers during the [30-day grace window](/cloud/balance-and-fallback).
+  Show the user the deadline in `fallback.until`.
 - That they can rotate any key with no downtime, and restrict or revoke your
   access at any time.
 
