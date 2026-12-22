@@ -308,7 +308,7 @@ instead; it works without protection.
 |---|---|
 | `GET /api/v1/profiles`, `GET /api/v1/profiles/{slug}` | Document, revision, provider status and knowledge; URLs and header values are never returned |
 | `GET /api/v1/profiles/{slug}` with `Accept: application/yaml` | A Lasso RPC Core YAML file with secrets replaced by environment references. A `standby` provider exports with a comment: it subscribes as Core's own fallback only when no provider on the chain is live. A provider Lasso Cloud doesn't serve (turned off, unverified or serving no data) is left out and named in the header comment. Chain `routes` and provider `role` export as written for RPC Core v0.12.0 or later; a chain with `route_gaps` can't export, because Core refuses to load them. A provider's `limits.history_from` exports as Core's `archival: false` with the chain's `selection.archival_threshold`, plus `max_block_age` for a shallower state age. Returns 422 `invalid_config` with a setting's path when a chain holds a setting the supported Core release can't read, or when a `history_from` can't be exported: give every history resource one age (a shallower `state` age is allowed), use the same age on every age-limited provider of a chain, and replace any `{block: N}` depth with an age |
-| `DELETE /api/v1/profiles/{slug}` | Removes the profile with its providers and revisions ([what deletion removes](/cloud/data-handling#how-lasso-holds-your-provider-credentials)); URLs naming it serve as `premium` with `x-lasso-fallback: profile` |
+| `DELETE /api/v1/profiles/{slug}` | Removes the profile with its providers and revisions ([what deletion removes](/cloud/data-handling#how-lasso-holds-your-provider-credentials)); URLs naming it return 404 `unknown_profile`, and open WebSocket connections on it close with the same reason |
 
 ## Limits
 
@@ -318,11 +318,12 @@ instead; it works without protection.
   [trial your own providers](/cloud/bring-your-own-rpc).
 - An account holds up to five Custom profiles.
 - If Custom access lapses, the profile is kept and its URLs return HTTP 402
-  `custom_access_expired` until you renew; its `next_action` says how to buy
-  Custom. Nothing is served or charged as `premium`. Open WebSocket connections
-  on it close with `custom_access_expired`, and reconnects get the same refusal.
-  A Stripe subscription whose payment is past due still serves as `premium`,
-  marked `x-lasso-fallback: profile`, while Stripe retries the payment.
+  `custom_access_expired` until you renew; its `next_action` says how to pay.
+  Open WebSocket connections on it close with `custom_access_expired`, and
+  reconnects get the same refusal. While a Stripe payment is past due and being
+  retried, the profile keeps serving on your own providers.
+- A Custom profile's requests only ever go to the providers you added to it,
+  whatever the account's payment state.
 - `block_protection` holds per Lasso server.
 - Onboarding checks confirm the chain and a current block, not history depth.
   Test your exact archive queries through the profile.
