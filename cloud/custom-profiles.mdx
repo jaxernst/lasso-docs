@@ -331,7 +331,10 @@ instead; it works without protection.
   that has never had Custom access gets seven free days on its first saved
   profile, and `trial_ends_at` on the profile says when they end; provisional accounts can also buy Custom access with a wallet. See
   [trial your own providers](/cloud/bring-your-own-rpc).
-- An account holds up to five Custom profiles.
+- One Custom profile can be active on Custom Starter or in the free days, and five on
+  Custom. Activating another returns `409 profile_limit`.
+- [Rate limits](/cloud/serving-access-and-pricing#rate-limits) apply to each Custom
+  profile and depend on the plan.
 - If Custom access lapses, the profile is kept and its URLs return HTTP 402
   `custom_access_expired` until you renew; its `next_action` says how to pay.
   Open WebSocket connections on it close with `custom_access_expired`, and
