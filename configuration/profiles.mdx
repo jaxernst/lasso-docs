@@ -67,6 +67,29 @@ Intervals accept `0` or at least 1,000 ms. Shared physical upstreams use the
 shortest positive interval requested by an enabled reference. Disabling one
 reference does not disable another profile's observations.
 
+#### What background checks cost
+
+Checks run around the clock and use your provider's quota, whether or not
+clients send requests. Per provider and per chain, with default settings:
+
+| Chain and connection | Requests per hour | Requests per month | `newHeads` notices per month |
+|---|---|---|---|
+| 2-second blocks, HTTP | 720 | 530,000 | 0 |
+| 2-second blocks, HTTP and WebSocket | 245 | 180,000 | 1,300,000 |
+| 12-second blocks, HTTP | 150 | 110,000 | 0 |
+| 12-second blocks, HTTP and WebSocket | 56 | 41,000 | 220,000 |
+
+These were counted on v0.14.0 where every provider on a chain has the same
+connections. Each Lasso node runs its own checks, so two nodes double them.
+Compare them with what your provider charges for `eth_blockNumber` and for each
+notice: some plans charge more for a notice than for a request, and on those a
+`ws_url` can cost more than polling.
+
+- To avoid background notices, leave out `ws_url` unless clients subscribe over
+  WebSocket.
+- To poll less often, raise `monitoring.http_heads_interval_ms`. Lasso then
+  takes longer to notice a provider that has stopped at an old block.
+
 ### Selection
 
 Declare history per provider with
