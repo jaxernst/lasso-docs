@@ -286,6 +286,13 @@ Declare `limits` only for what you know better than Lasso; declared limits
 outrank learned ones. [How Lasso learns your providers](/concepts/provider-learning)
 explains how learning works and stays correct.
 
+Lasso doesn't learn how many requests a second a provider allows. When a provider
+answers 429, Lasso moves it behind the others until its cooldown ends. To stay
+under a limit you know, set the provider's `request_budget`, such as
+`{"requests_per_second": 25, "burst": 5}`. It covers every request Lasso sends
+that provider, checks included. Lasso's servers split it evenly, so traffic that
+reaches only one of them gets that server's share.
+
 While load-balanced routing moves a route back because its failure rate stays
 clearly above its peers', the dashboard's evidence panel shows a **Load
 share** row with the failure rate, the peer limit, its share and since when;
