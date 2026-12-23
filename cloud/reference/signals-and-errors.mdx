@@ -26,7 +26,7 @@ to use these signals together, read [routing evidence](/cloud/observability).
 |---|---|
 | `x-lasso-request-id` | Unique per request; quote it when reporting a problem |
 | `x-lasso-access` | What served the request: `premium`, `public` or `custom` |
-| `x-lasso-fallback` | Present only when the request was served somewhere other than the profile it named: `payment`, `free` or `profile` |
+| `x-lasso-fallback` | Present only when the request was served somewhere other than the profile it named: `payment` or `free` |
 | `x-lasso-cu` | The request's size in compute units |
 | `x-lasso-usd` | The request's charge to the balance in USD; `0` when included usage, free access, Custom access or payment fallback covered it |
 | `x-lasso-balance-usd` | An estimate of the balance after this charge. `GET /api/v1/accounts/{id}` is authoritative |
@@ -42,7 +42,6 @@ to use these signals together, read [routing evidence](/cloud/observability).
 |---|---|
 | `payment` | The account's paid spending ran out within its grace window; served on public providers, uncharged |
 | `free` | Served on public providers under the account's free monthly allowance |
-| `profile` | The named Custom profile was deleted, or its Stripe subscription is past due; served as `premium` |
 
 ## `lasso_meta`
 
@@ -148,6 +147,7 @@ receipt before resending. See
 |---|---|---|
 | `balance_exhausted` | The account stopped being served | Credit the account, then reconnect |
 | `custom_access_expired` | Custom access lapsed on this profile | Renew Custom access; reconnects are refused with the same reason until then |
+| `unknown_profile` | The Custom profile was deleted or suspended | Use a profile listed by `GET /api/v1/profiles`; reconnects are refused with the same reason |
 | Code 1011 | Subscription recovery after a provider failure exceeded its bounds | Reconnect and resubscribe |
 | Code 1012 | The node serving you is restarting | Reconnect and resubscribe; another node serves you |
 
