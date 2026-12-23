@@ -1,6 +1,7 @@
 ---
-title: Introduction
-description: Lasso RPC Core is the open-source engine that routes EVM JSON-RPC across your nodes and providers by live latency and health, with failover and per-request evidence.
+title: Open-source RPC load balancer and failover proxy for EVM chains
+sidebarTitle: Introduction
+description: Lasso RPC Core is a self-hosted JSON-RPC proxy that puts your EVM nodes and RPC providers behind one endpoint, balances requests by live latency and health, and fails over on timeouts, outages and 429 rate limits.
 ---
 
 # Lasso RPC Core
@@ -8,7 +9,8 @@ description: Lasso RPC Core is the open-source engine that routes EVM JSON-RPC a
 Lasso RPC Core is the open-source routing engine behind Lasso. Run it in front
 of your nodes and providers, and your apps get one JSON-RPC endpoint per chain
 over HTTP and WebSocket that picks the best upstream for each request, fails
-over on retryable errors and shows its work.
+over on retryable errors such as timeouts and 429 rate limits, and shows its
+work. Use it where you would otherwise hand-build a fallback list of RPC URLs.
 
 ## What it does
 
