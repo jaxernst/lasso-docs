@@ -1,6 +1,6 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "name": "Lasso",
+  "name": "Lasso RPC",
   "theme": "aspen",
   "colors": {
     "primary": "#9333ea",
