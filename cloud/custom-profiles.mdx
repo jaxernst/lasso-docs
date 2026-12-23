@@ -288,10 +288,23 @@ explains how learning works and stays correct.
 
 Lasso doesn't learn how many requests a second a provider allows. When a provider
 answers 429, Lasso moves it behind the others until its cooldown ends. To stay
-under a limit you know, set the provider's `request_budget`, such as
-`{"requests_per_second": 25, "burst": 5}`. It covers every request Lasso sends
-that provider, checks included. Lasso's servers split it evenly, so traffic that
-reaches only one of them gets that server's share.
+under a limit you know, set the provider's `request_budget` in the profile
+document. It covers every request Lasso sends that provider, health checks
+included.
+
+`request_budget` is split evenly across Lasso's four servers, one each in the US
+East, US West, London and Singapore. Your app normally reaches the nearest one,
+which gets a quarter:
+
+| Your app runs in | For a plan that allows 25 requests a second, set |
+|---|---|
+| One region | `{"requests_per_second": 100, "burst": 20}` |
+| Two regions near different servers | `{"requests_per_second": 50, "burst": 10}` |
+| All four | `{"requests_per_second": 25, "burst": 5}` |
+
+The higher settings can go over your plan if your traffic reaches more servers
+than you planned for. Lasso then moves the provider back after a 429, as it does
+without a budget.
 
 While load-balanced routing moves a route back because its failure rate stays
 clearly above its peers', the dashboard's evidence panel shows a **Load
