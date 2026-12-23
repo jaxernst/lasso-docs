@@ -1,0 +1,133 @@
+node v23.9.0; viem 2.58.15, ethers 6.18.0, ethers 5.8.0 (pinned in package.json)
+
+== viem 2.58.15, fallback([http(A), http(B)]) ==
+PASS  viem-hang-default  A hangs: every read waits the 10 s http timeout, then B answers
+      answered 256 in 10050 ms; answered 256 in 10050 ms
+PASS  viem-hang-timeout  A hangs, http(url, { timeout: 2_000 }): every read waits about 2 s, then B answers
+      answered 256 in 2043 ms; answered 256 in 2045 ms
+PASS  viem-hang-rank  A hangs, rank: true: the first read waits 10 s; after a ranking round B goes first
+      first answered 256 in 10047 ms; after ranking answered 256 in 43 ms
+PASS  viem-500  A returns HTTP 500: B answers at once, one extra call
+      answered 256 in 43 ms; A got 1, B got 1
+PASS  viem-reset  A returns connection reset: B answers at once, one extra call
+      answered 256 in 43 ms; A got 1, B got 1
+PASS  viem-429  A returns HTTP 429: B answers at once, one extra call
+      answered 256 in 43 ms; A got 1, B got 1
+PASS  viem-rpc429  A returns a rate-limit error inside HTTP 200: B answers at once, one extra call
+      answered 256 in 53 ms; A got 1, B got 1
+PASS  viem-rpc429-call  A returns a rate-limit error inside HTTP 200 for a contract read: B answers at once, one extra call
+      answered 1 in 54 ms; A got 1, B got 1
+PASS  viem-all-fail  every URL fails (A hangs, B returns 500), timeout 2 s: viem tries the list 4 times, so the read throws after about 9 s
+      threw "HTTP request failed." in 9067 ms; A got 4, B got 4
+PASS  viem-behind  A is 5 blocks behind: its old answer is returned and B is never asked
+      answered 251 in 12 ms (current is 256); B got 0 calls
+PASS  viem-behind-rankping  first URL 5 blocks behind, the page's rank.ping example as printed: after one ranking round every read is current; one eth_blockNumber per URL per 4 s
+      5/5 current; the behind URL got 2 eth_blockNumber in about 5 s
+PASS  viem-empty  A returns null for a mined receipt: the app gets 'not found' and B is never asked
+      threw "Transaction receipt with hash "0x000000000000000000000000000000000000000000000000000000000000101a" could not be found. The Transaction may not be processed on a block yet." in 12 ms; B got 0 calls
+PASS  viem-down-at-start  A refuses connections at start-up: reads go to B; A is used again as soon as it is back
+      while down: answered 256 in 42 ms; answered 256 in 43 ms; answered 256 in 42 ms; after A is back, A got 1 of 1 read
+
+== ethers 6.18.0, two providers, staticNetwork: true, default quorum (1) ==
+PASS  e6-2-hang  A hangs: a read that goes to A first gets no answer, though B is started and answers (#5248)
+      no answer in 5001 ms; no answer in 5001 ms; B got 2 calls and answered each
+PASS  e6-2-hang-random  A hangs, equal priority: ethers picks the first backend at random, so some reads get stuck and some answer
+      6 of 12 reads stuck past 1 s, 6 answered
+PASS  e6-2-hang-timeout  A hangs, A's FetchRequest timeout 2 s: the read throws A's timeout after 2 s, not B's answer
+      threw "request timeout" in 2014 ms; B got 1 call
+PASS  e6-2-500  A returns HTTP 500: the read throws at once and B is never asked (#5248)
+      threw "server response 500 Internal Server Error" in 13 ms; B got 0 calls
+PASS  e6-2-reset  A returns connection reset: the read throws at once and B is never asked (#5248)
+      threw "ECONNRESET" in 12 ms; B got 0 calls
+PASS  e6-2-429  A returns 429 with Retry-After: 1: the read throws and B is never asked
+      threw "exceeded maximum retry limit" in 27 ms; A got 12 requests, B got 0
+PASS  e6-2-429-1attempt  A returns 429, maxAttempts: 1: the read throws and B is never asked
+      threw "exceeded maximum retry limit" in 11 ms; A got 1 requests, B got 0
+PASS  e6-2-429-noheader  A returns 429 with no Retry-After: ethers keeps retrying with backoff; no answer after 8 s; B is started and ignored
+      no answer in 8001 ms; A got 6 requests, B got 1
+PASS  e6-2-429-noheader-1attempt  same, maxAttempts: 1: the read throws at once and B is never asked
+      threw "exceeded maximum retry limit" in 11 ms; A got 1 requests, B got 0
+PASS  e6-2-behind  A is 5 blocks behind: reads that pick A return its old answer
+      10 of 20 reads old, 10 current
+PASS  e6-2-empty  A returns null for a mined receipt: reads that pick A return null
+      7 of 20 reads null, 13 found
+PASS  e6-2-quorum2  quorum: 2 with two providers: a behind A makes the read throw instead of answering old; so does a 500
+      A behind: threw "quorum not met" in 402 ms; A 500: threw "quorum not met" in 401 ms
+PASS  e6-2-down-at-start  A down at start-up: A is never used again, so when B fails the read fails
+      start answered 256 in 53 ms; 10 reads after A is back: A got 0 of them; then B 500: threw "server response 500 Internal Server Error" in 11 ms
+
+== ethers 6.18.0, three providers, staticNetwork: true, default quorum (2) ==
+PASS  e6-3-hang  A hangs: every read answers, the slow ones after about 0.4 s (the stall timeout)
+      10 of 10 needed; 10 right; ms 93,94,95,453,453,455,456,493,493,494
+PASS  e6-3-500  A returns HTTP 500: every read answers
+      10 of 10 right; max 496 ms
+PASS  e6-3-reset  A returns connection reset: every read answers
+      10 of 10 right; max 495 ms
+PASS  e6-3-429  A (asked first) returns 429 with Retry-After: 1: reads answer, but A gets 12 requests per read; maxAttempts: 1 cuts that to 1
+      default: 10/10 right, 12 requests to A per read (eth_getBalance), slowest 494 ms; maxAttempts 1: 10/10 right, 1 per read, slowest 495 ms
+PASS  e6-3-429-noheader  A returns 429 with no Retry-After: every read answers, like a hang
+      10 of 10 right; max 495 ms
+PASS  e6-3-blocknumber-500  getBlockNumber(), A returns HTTP 500 or resets: at least 6 of 20 calls throw "invalid numeric value" (most do); healthy control and A hanging: all 20 answer
+      healthy 20/20; A 500 7/20 (invalid numeric value); A reset 9/20 (invalid numeric value); A hang 20/20
+PASS  e6-3-blocknumber-ahead  getBlockNumber(), healthy, every node at 256: ethers returns 257
+      values returned: 257
+PASS  e6-3-blocknumber-rpc429  getBlockNumber(), A returns a rate-limit error inside HTTP 200: same as a 500
+      A rpc429 7/20 (invalid numeric value)
+PASS  e6-3-behind-moving  values change every block (1 s blocks), A 5 blocks behind: at least one read throws "quorum not met"; with no fault all 30 answer
+      no fault: 30/30 answered; A behind: 16/30 answered, 14 threw "quorum not met"
+PASS  e6-3-behind  A is 5 blocks behind: every read returns the current answer
+      10 of 10 right
+PASS  e6-3-empty  A returns null for a mined receipt: every read returns the current answer
+      10 of 10 right
+PASS  e6-3-down-at-start  A down at start-up: A is never used again; quorum stays 2, so B failing now fails the read
+      10 reads after A is back: A got 0 of them; then B 500: threw "quorum not met" in 402 ms
+PASS  e6-static-cost  Healthy: plain JsonRpcProvider backends send an extra eth_chainId per read; staticNetwork: true sends none
+      eth_chainId per read: plain 2.6, staticNetwork 0
+
+== ethers 6.18.0, three providers, tx.wait() and provider.on("block"), 1 s blocks ==
+PASS  e6-wait-mined  mined transaction: wait() returns the receipt; wait(2) needs the block number and sometimes throws while A returns 500; control all pass
+      control: getTransaction 10/10, wait() 10/10, wait(2) 10/10; A 500: getTransaction 10/10, wait() 10/10, wait(2) 4/10 (invalid numeric value)
+PASS  e6-wait-pending  pending transaction mined 2 blocks later, wait(1, 15000): the control gets every receipt; while A returns 500 at least one wait times out
+      control: 4/4 got the receipt (4278, 4283, 4277, 4199 ms); unhandled rejections: 0; A 500: 0/4 got the receipt; others: wait for transaction timeout, wait for transaction timeout, wait for transaction timeout, wait for transaction timeout; unhandled rejections: 8 (invalid numeric value)
+PASS  e6-block-events  provider.on("block") over 24 s: while A returns 500, some 4 s polls throw silently and no block event is sent for them; control: no poll throws
+      control: 6 polls, 0 threw; 21 block events, the latest arriving 3241 ms after its block was made; A 500: 6 polls, 3 threw; 21 block events, the latest arriving 11335 ms after its block was made
+
+== ethers 6.18.0, two URLs, firstAnswer() from first-answer.mjs ==
+PASS  two-url-hang  A hangs: B answers after the 2 s limit
+      answered 256 in 2053 ms
+PASS  two-url-500  A returns HTTP 500: B answers at once
+      answered 256 in 63 ms
+PASS  two-url-reset  A resets the connection: B answers at once
+      answered 256 in 64 ms
+PASS  two-url-429  A returns 429: B answers at once
+      answered 256 in 65 ms
+PASS  two-url-rpc429  A returns a rate-limit error inside HTTP 200: B answers at once
+      answered 256 in 74 ms
+PASS  two-url-rpc429-is-call-exception  ethers raises CALL_EXCEPTION, with no revert data, for a rate-limit error on eth_call
+      code CALL_EXCEPTION, data null, message "missing revert data"
+PASS  two-url-rpc429-call  contract read, A returns a rate-limit error inside HTTP 200: B answers (ethers calls this CALL_EXCEPTION too)
+      answered 1 in 75 ms; B got 1 calls
+PASS  two-url-revert  contract read, A reverts with a reason: the revert is thrown and B is not asked
+      threw "execution reverted: "no"" in 24 ms; B got 0 calls
+PASS  two-url-revert-nodata  contract read, A says "execution reverted" with no data: thrown, B not asked
+      threw "missing revert data" in 22 ms; B got 0 calls
+PASS  two-url-revert-custom  contract read, A reverts with a custom error: thrown, B not asked
+      threw "execution reverted (unknown custom error)" in 24 ms; B got 0 calls
+
+== ethers 5.8.0, three providers ==
+PASS  e5-plain  Plain JsonRpcProvider backends: A returning 500 or hanging fails or stalls every read (#2030, #2837)
+      500: 0/3 answered; hang: 0/3 answered
+PASS  e5-static  StaticJsonRpcProvider backends: A returning 500 leaves every read answered; with A hanging most answer and none throw
+      500: 100 of 100 answered (34 slower than 1.5 s), 0 no answer in 3 s, 0 threw; hang: 379 of 400 answered, 21 no answer in 3 s, 0 threw
+
+== ethers 5.8.0, two StaticJsonRpcProvider backends, A first, default quorum (1) ==
+PASS  e5-2-500  A returns HTTP 500: every read answers from B, after the 750 ms stall timeout
+      100 of 100 answered, 0 no answer in 3 s, 0 threw
+PASS  e5-2-hang  A hangs: most reads answer from B after 750 ms, none throw; with the stall timer 50 ms early at least half wait on A alone; 50 ms late, all answer
+      as shipped: 386 of 400 answered, 14 no answer in 3 s, 0 threw; stall timer 50 ms early: 0 of 40 answered, 40 no answer in 3 s, 0 threw; 50 ms late: 400 of 400 answered, 0 no answer in 3 s, 0 threw
+
+== event loop while A returns HTTP 500 (one read at a time) ==
+PASS  e5-loop-block  ethers v5 blocks Node's event loop for most of the 750 ms stall timeout on each read that asks a backend returning errors (A asked first here); v6 does not
+      v5 two ok: 5 ms; v5 two 500: 750 ms; v5 three ok: 6 ms; v5 three 500: 671 ms; v6 three ok: 6 ms; v6 three 500: 6 ms (shortest of 3 reads, longest gap in a 5 ms timer)
+
+57 of 57 rows match the guide

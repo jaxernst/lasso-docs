@@ -1,0 +1,41 @@
+2026-12-23, node v23.9.0, viem 2.58.15, ethers 6.18.0, ethers 5.8.0; 400 reads per line (40 clients in parallel, 10 reads each)
+
+# viem: fallback([http(A, { timeout: 2_000 }), http(B, { timeout: 2_000 })])
+viem | A hang | {"right within 2600 ms":400} | A 1.0, B 1.0 requests per read | 20 s
+viem | A 500 | {"right within 500 ms":400} | A 1.0, B 1.0 requests per read | 0 s
+viem | A reset | {"right within 500 ms":400} | A 1.0, B 1.0 requests per read | 0 s
+viem | A 429 | {"right within 500 ms":400} | A 1.0, B 1.0 requests per read | 0 s
+viem | A rpc429 | {"right within 500 ms":400} | A 1.0, B 1.0 requests per read | 1 s
+
+# ethers v6, two URLs, firstAnswer() with make() from the guide
+firstAnswer getBalance | A hang | {"right within 2600 ms":400} | A 1.0, B 1.0 requests per read | 21 s
+firstAnswer getBalance | A 500 | {"right within 500 ms":400} | A 1.0, B 1.0 requests per read | 1 s
+firstAnswer getBalance | A reset | {"right within 500 ms":400} | A 1.0, B 1.0 requests per read | 1 s
+firstAnswer getBalance | A 429 | {"right within 500 ms":400} | A 1.0, B 1.0 requests per read | 1 s
+firstAnswer getBalance | A rpc429 | {"right within 500 ms":400} | A 1.0, B 1.0 requests per read | 1 s
+firstAnswer contract read | A rpc429 | {"right within 500 ms":400} | A 1.0, B 1.0 requests per read | 1 s
+firstAnswer contract read | A revert | {"threw execution reverted: \"no\"":400} | A 1.0, B 0.0 requests per read | 0 s
+firstAnswer contract read | A revert-nodata | {"threw missing revert data":400} | A 1.0, B 0.0 requests per read | 0 s
+firstAnswer contract read | A revert-custom | {"threw execution reverted (unknown custom error":400} | A 1.0, B 0.0 requests per read | 0 s
+
+# ethers v6, three URLs: FallbackProvider of JsonRpcProvider(url, 1, { staticNetwork: true })
+v6 three | A hang | {"right within 600 ms":400} | A 0.7, B 1.0 requests per read | 5 s
+v6 three | A 500 | {"right within 600 ms":400} | A 0.7, B 1.0 requests per read | 5 s
+v6 three | A reset | {"right within 600 ms":400} | A 0.7, B 1.0 requests per read | 4 s
+v6 three | A 429 | {"right within 600 ms":400} | A 7.8, B 1.0 requests per read | 4 s
+v6 three | A 429-no-header | {"right within 600 ms":400} | A 3.7, B 1.0 requests per read | 5 s
+v6 three | A behind | {"right within 600 ms":400} | A 0.7, B 1.0 requests per read | 5 s
+v6 three, maxAttempts: 1 | A 429 | {"right within 600 ms":400} | A 0.7, B 1.0 requests per read | 5 s
+v6 three getTransactionReceipt | A empty | {"right within 600 ms":400} | A 0.7, B 1.0 requests per read | 5 s
+
+# ethers v5: FallbackProvider of StaticJsonRpcProvider(url, 1)
+v5 two, A first | A hang | {"right within 1500 ms":382,"no answer in 5 s":18} | A 1.0, B 1.0 requests per read | 16 s
+v5 two, A first | A 500 | {"right within 1500 ms":120,"right, slower than 1500 ms":280} | A 1.0, B 1.0 requests per read | 13 s
+v5 three | A hang | {"right within 1500 ms":384,"no answer in 5 s":16} | A 0.7, B 1.0 requests per read | 12 s
+v5 three | A 500 | {"right within 1500 ms":201,"right, slower than 1500 ms":199} | A 1.0, B 1.0 requests per read | 13 s
+
+# ethers v5, A hangs, with every 750 ms timer delayed by 2 ms
+v5 two, A first, stall timer +2 ms | A hang | {"right within 1500 ms":400} | A 1.0, B 1.0 requests per read | 8 s
+v5 three, stall timer +2 ms | A hang | {"right within 1500 ms":400} | A 0.7, B 1.0 requests per read | 7 s
+plain Node check: setTimeout(750) fired before 750 ms by Date.now() in 48 of 400 tries
+node many-reads.mjs  36.09s user 1.64s system 19% cpu 3:16.58 total
