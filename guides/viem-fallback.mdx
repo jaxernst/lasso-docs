@@ -1,0 +1,106 @@
+---
+title: "Two RPC URLs, still stuck: fixing hangs and stale reads in viem"
+sidebarTitle: Hangs and stale reads in viem
+description: "viem's fallback waits 10 seconds on a silent RPC provider and returns old blocks from one that is behind. How to tell which you have, and the settings that fix it."
+---
+
+viem's `fallback` moves to the next URL when a request [fails](https://github.com/wevm/viem/blob/viem%402.58.15/src/clients/transports/fallback.ts#L195). Two common problems slip past it.
+
+**The app freezes for about 10 seconds at a time.** A provider takes the request and never answers. That only counts as a failure when `http`'s [10 second timeout](https://viem.sh/docs/clients/transports/http#timeout-optional) runs out, and the next read waits again. The fix is one option on each URL: `http(url, { timeout: 2_000 })`. The cost: a healthy call slower than that, such as a wide `eth_getLogs`, fails over too, so set it above your slowest healthy call.
+
+**The app shows old blocks, or another network's.** A provider answers quickly from a node that is behind, or the URL is for another chain. That's a successful answer, so `fallback` returns it. The fix is a height check, below.
+
+## Which one is it?
+
+[check-urls.mjs](https://github.com/jaxernst/lasso-docs/blob/main/examples/viem-fallback/check-urls.mjs) needs only Node 18:
+
+```sh
+node check-urls.mjs https://your-first-url https://your-second-url
+```
+
+Each URL gets `ok`, `no answer in 3 s`, `BEHIND by N blocks` or `WRONG CHAIN` (set `CHAIN_ID` off mainnet). A wrong chain means a wrong URL: remove it. The check describes this minute; a provider that hung yesterday may say `ok` today.
+
+## Old blocks
+
+**Page loads, Workers, serverless functions and scripts** read right after the client is built, so check first. [best-first.mjs](https://github.com/jaxernst/lasso-docs/blob/main/examples/viem-fallback/best-first.mjs) asks every URL once, drops any that answers in time with another chain ID, puts the current ones first, and hands the list to viem's own `fallback`:
+
+```js
+import { createPublicClient, fallback, http } from 'viem'
+import { mainnet } from 'viem/chains'
+import { bestFirst } from './best-first.mjs'
+
+const urls = ['http://127.0.0.1:8545', 'http://127.0.0.1:8546'] // your URLs
+const transports = await bestFirst(urls.map((url) => http(url, { timeout: 2_000 })), { chain: mainnet })
+const client = createPublicClient({ chain: mainnet, transport: fallback(transports) })
+console.log(await client.getBlockNumber())
+```
+
+It keeps your `http` settings, headers included. Each client costs two requests per URL and the time your slowest URL takes to answer, up to 1 second after the first good answer (1.5 s in all). A URL that fails the check, or answers too late, stays in the list, last; if all name another chain, it throws. It can't see a provider that goes bad afterwards. Lower `wait` for a faster start when a provider is silent, at the risk of missing a slow one that's current.
+
+With wagmi, check before creating the config:
+
+```js
+import { createConfig, fallback, http } from 'wagmi'
+import { mainnet } from 'wagmi/chains'
+import { bestFirst } from './best-first.mjs'
+
+const urls = ['http://127.0.0.1:8545', 'http://127.0.0.1:8546'] // your URLs
+const transports = await bestFirst(urls.map((url) => http(url, { timeout: 2_000 })), { chain: mainnet })
+
+export const config = createConfig({
+  chains: [mainnet],
+  transports: { [mainnet.id]: fallback(transports) },
+})
+```
+
+That `await` is top-level: on Vite 6 or older, set `build: { target: 'es2022' }`.
+
+**Servers, bots and tabs that stay open** also need to notice a provider that falls behind later. viem's ranking can, but its default ping, [`net_listening`](https://github.com/wevm/viem/blob/viem%402.58.15/src/clients/transports/fallback.ts#L280), says a node is up, not how far along it is. viem's maintainer [declined `eth_blockNumber` as the default](https://github.com/wevm/viem/issues/2540#issuecomment-2252637677) because it costs compute units on every call, and lets you pass your own [`rank.ping`](https://viem.sh/docs/clients/transports/fallback#rankping-optional), such as [height-ping.mjs](https://github.com/jaxernst/lasso-docs/blob/main/examples/viem-fallback/height-ping.mjs):
+
+```js
+import { createPublicClient, fallback, http } from 'viem'
+import { mainnet } from 'viem/chains'
+import { heightPing } from './height-ping.mjs'
+
+const urls = ['http://127.0.0.1:8545', 'http://127.0.0.1:8546'] // your URLs
+const client = createPublicClient({
+  chain: mainnet,
+  transport: fallback(urls.map((url) => http(url, { timeout: 2_000 })), {
+    rank: { ping: heightPing({ chainId: mainnet.id, maxLag: 2 }), sampleCount: 1 },
+  }),
+})
+console.log(await client.getBlockNumber())
+process.exit() // ranking runs on a timer that keeps Node alive
+```
+
+It costs one `eth_blockNumber` per URL every [polling interval](https://github.com/wevm/viem/blob/viem%402.58.15/src/clients/createClient.ts#L322) (4 seconds on mainnet, 0.5 on Base). Set `maxLag` for your chain. Build this client once, not per request: its pings run for as long as the process does, and viem 2 can't stop them. Ranking misses the first reads, which go out before its first round, and it only reorders: a lagging URL moves to the back but still serves when the others fail.
+
+**Use both** in anything that lives past its first reads, such as a dapp tab: `fallback(await bestFirst(...), { rank: { ... } })`.
+
+**Bots that sign with a local account** can still wait on every write. viem first asks for `eth_fillTransaction`; when a provider doesn't serve it, `fallback` asks the next one, waits out the silent one, and retries the whole list up to 3 more times. Exclude the method on each URL and viem fills the transaction with its separate calls: `http(url, { timeout: 2_000, methods: { exclude: ['eth_fillTransaction'] } })`.
+
+## When to keep viem's default
+
+For errors, 429s, resets and rate-limit errors inside an HTTP 200, the default already does the cheap, correct thing: it moves on at once, for one extra call. When all is well it sends one request per read, which nothing here beats. If a few blocks of delay are harmless to you and an occasional 10 second wait is fine, keep it.
+
+## What a router adds
+
+Everything above runs inside one client, so every new page load, Worker or process has to find the bad provider for itself. A router sits between your apps and your providers, checks the providers in the background, and shares what it learns with every client. We make an open-source one, [Lasso](https://github.com/jaxernst/lasso-rpc). In a local test of v0.15.0, once its checks had seen the first provider hang, a brand-new client's first read took about 50 ms; the same read took about 1.1 s with `best-first.mjs` and about 2 s with only the timeout. On request, it also names the provider behind each answer. Put a direct URL after it in `fallback`, [as viem's docs show](https://viem.sh/docs/clients/transports/fallback#self-hosted-rpc-proxy), and reads still have somewhere to go if the router is down.
+
+## Watch it happen
+
+The five files are in [`examples/viem-fallback`](https://github.com/jaxernst/lasso-docs/tree/main/examples/viem-fallback). [fake-providers.mjs](https://github.com/jaxernst/lasso-docs/blob/main/examples/viem-fallback/fake-providers.mjs) runs a faulty provider A and a healthy B; [reads.mjs](https://github.com/jaxernst/lasso-docs/blob/main/examples/viem-fallback/reads.mjs) reads three blocks at once, once a second, through the setup you name.
+
+```sh
+mkdir viem-fallback && cd viem-fallback
+for f in check-urls best-first height-ping fake-providers reads; do
+  curl -fsSO https://raw.githubusercontent.com/jaxernst/lasso-docs/main/examples/viem-fallback/$f.mjs
+done
+npm init -y
+npm install --ignore-scripts --save-exact viem@2.58.15
+node fake-providers.mjs hang
+```
+
+In a second terminal, `node reads.mjs default 3` takes about 10 seconds a read; `timeout` takes about 2. Restart the fakes with `behind` or `wrongchain` and compare `default`, `best-first`, `ranked` and `both` (`best` is the highest right-chain block). For a provider that falls behind later, use `behind 8` (A falls behind 8 seconds in) and 20 reads of `best-first`, then of `both`.
+
+*Checked against viem 2.58.15 and wagmi 3.7.12. The faults come from fake providers. With a few reads on public Optimism and Base endpoints, the code also worked in Node and, built with wagmi, in headless Chromium, with a silent URL listed first. Nothing ran on live Cloudflare or Vercel.*
