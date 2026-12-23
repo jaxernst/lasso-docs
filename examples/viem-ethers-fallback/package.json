@@ -1,0 +1,11 @@
+{
+  "name": "rpc-fallback-rerun",
+  "private": true,
+  "type": "module",
+  "scripts": { "rerun": "node rerun.mjs" },
+  "dependencies": {
+    "ethers": "6.18.0",
+    "ethers5": "npm:ethers@5.8.0",
+    "viem": "2.58.15"
+  }
+}

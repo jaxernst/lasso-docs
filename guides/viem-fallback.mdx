@@ -83,6 +83,8 @@ It costs one `eth_blockNumber` per URL every [polling interval](https://github.c
 
 For errors, 429s, resets and rate-limit errors inside an HTTP 200, the default already does the cheap, correct thing: it moves on at once, for one extra call. When all is well it sends one request per read, which nothing here beats. If a few blocks of delay are harmless to you and an occasional 10 second wait is fine, keep it.
 
+For each fault one by one, and for ethers, see [what the fallback does in viem and ethers](/guides/viem-ethers-fallback).
+
 ## What a router adds
 
 Everything above runs inside one client, so every new page load, Worker or process has to find the bad provider for itself. A router sits between your apps and your providers, checks the providers in the background, and shares what it learns with every client. We make an open-source one, [Lasso](https://github.com/jaxernst/lasso-rpc). In a local test of v0.15.0, once its checks had seen the first provider hang, a brand-new client's first read took about 50 ms; the same read took about 1.1 s with `best-first.mjs` and about 2 s with only the timeout. On request, it also names the provider behind each answer. Put a direct URL after it in `fallback`, [as viem's docs show](https://viem.sh/docs/clients/transports/fallback#self-hosted-rpc-proxy), and reads still have somewhere to go if the router is down.

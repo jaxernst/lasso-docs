@@ -160,7 +160,8 @@
                   "guides/route-across-providers",
                   "guides/private-sends",
                   "guides/declarative-routing",
-                  "guides/viem-fallback"
+                  "guides/viem-fallback",
+                  "guides/viem-ethers-fallback"
                 ]
               },
               {

@@ -1,0 +1,171 @@
+---
+title: "Several RPC URLs in viem or ethers: what the fallback does when one misbehaves"
+sidebarTitle: Fallback in viem and ethers
+description: "What viem, ethers v6 and ethers v5 do when one of your RPC URLs hangs, errors, rate limits or falls behind, and which settings to change."
+---
+
+[viem](#viem) · [ethers v6, three URLs](#ethers-v6-three-urls) · [ethers v6, two URLs](#ethers-v6-two-urls) · [ethers v5](#ethers-v5)
+
+You gave your client two or three RPC URLs so one bad provider can't take your app down. Whether that works depends on the library, the number of URLs and the fault. Find your setup, then the fault. A is the provider that misbehaves; the others are healthy. Notes under each table give the counts, causes and costs.
+
+## The short version
+
+- **viem** moves on at once when a provider returns an error. When a provider hangs, every read waits the full 10 s `http` timeout. An answer from a provider that is behind is a success, so viem returns it.
+- **ethers v6 with three providers** answered every balance, call and receipt read under each fault we tried, asking at least two providers per read. Two exceptions: while one provider returned HTTP 500, `getBlockNumber()` threw on most calls, which delays block listeners, makes waiting for an unmined transaction usually time out, and sometimes crashes the process; and while one was behind, reads of values that change every block often threw "quorum not met". A backend that is down at start-up is never used again.
+- **ethers v6 with two providers** doesn't fail over. The default quorum for two is 1, and a hang, a server error or a 429 from the first provider reaches your app though the second would have answered. None of the settings we tried fixes it. Add a third URL, or use the wrapper below for reads.
+- **ethers v5**: use `StaticJsonRpcProvider` backends. Even then, a hanging provider leaves some reads waiting 120 s, and every read that asks a failing provider freezes the process for up to 750 ms. Move to v6 with three URLs if you can.
+
+## viem
+
+`fallback([http(a), http(b)])` tries the URLs in order and moves on only when a request fails. That is [documented](https://viem.sh/docs/clients/transports/fallback) and intended.
+
+| When A... | By default | Right? | Change |
+|---|---|---|---|
+| hangs | Every read waits 10 s, then B answers | No, if a person is waiting | Set a 2 s timeout |
+| hangs, with `rank: true` | First read waits 10 s, then B goes first | Yes, for long-running processes | Add the timeout too |
+| returns an error or a rate limit | B answers at once | Yes | Nothing |
+| is 5 blocks behind | A's old answer; B isn't asked | No, if you need current data | Rank by block height |
+| returns `null` for a mined receipt | Throws "could not be found"; B isn't asked | viem can't tell it from a pending one | None |
+| is down at start-up | B answers; A returns when it's back | Yes | Nothing |
+
+- **The timeout** is `http(url, { timeout: 2_000 })` on each URL. Every read then waited about 2 s and B answered (400 of 400). The cost: a healthy call slower than the limit, such as a wide `eth_getLogs`, fails over too. If every URL fails, viem tries the list 4 times: with A hanging and B down, a read took 9 s to throw.
+- **`rank: true`** sends one `net_listening` per URL every polling interval (4 s on mainnet). It may move a URL you meant as a last resort to the front.
+- **Errors** here means HTTP 500, HTTP 429, a reset, or a rate-limit error inside HTTP 200. Each costs one extra call.
+
+**Ranking by block height.** With A 5 blocks behind, every read after the first round was current. It costs one `eth_blockNumber` per URL every polling interval (4 s on mainnet, 0.5 s on Base and Arbitrum).
+
+```js
+import { createPublicClient, fallback, http } from 'viem'
+import { mainnet } from 'viem/chains'
+
+// Fails a ranking round for a URL more than `maxLag` blocks behind the highest
+// block reported in the last 10 s. Make one per client.
+const heightPing = (maxLag) => {
+  let best = 0, bestAt = 0
+  return async ({ transport }) => {
+    const block = Number(await transport.request({ method: 'eth_blockNumber' }))
+    if (block >= best || Date.now() - bestAt > 10_000) { best = block; bestAt = Date.now() }
+    await new Promise((r) => setTimeout(r, 250)) // let slower URLs report first
+    if (block < best - maxLag) throw new Error(`${best - block} blocks behind`)
+  }
+}
+const urls = ['http://127.0.0.1:8545', 'http://127.0.0.1:8546'] // your URLs
+const client = createPublicClient({
+  chain: mainnet,
+  transport: fallback(urls.map((url) => http(url, { timeout: 2_000 })), { rank: { ping: heightPing(2), sampleCount: 1 } }),
+})
+```
+
+Ranking only reorders: a lagging URL still serves when the others fail. Reads before the first round go to A, and before the second if the current URL answers more than 250 ms slower than A. Set `maxLag` for your chain: 2 blocks is 24 s on mainnet but 0.5 s on Arbitrum, where pings run every 0.5 s. viem's maintainer [declined `eth_blockNumber` as the default ping](https://github.com/wevm/viem/issues/2540#issuecomment-2252637677) because it would cost compute units on every call. `rank.ping` lets you supply your own. For reads that happen right at start-up, and for URLs on the wrong chain, see [our viem guide](https://docs.lasso.sh/guides/viem-fallback).
+
+## ethers v6
+
+**Build each backend as `new JsonRpcProvider(url, chainId, { staticNetwork: true })`.** Plain backends send extra `eth_chainId` calls on every read. The cost: a URL for the wrong chain isn't caught, so if URLs come from config, check each one's `eth_chainId` once at start-up.
+
+ethers starts as many backends as the quorum needs, compares their answers, and starts another after a 400 ms stall timeout. The default quorum is half the total weight, rounded up: 2 for three providers, 1 for two. A backend that fails at start-up is never used again; rebuild the `FallbackProvider` to bring it back.
+
+### ethers v6, three URLs
+
+| When A... | By default | Right? | Change |
+|---|---|---|---|
+| hangs | Every read answers, some after 0.5 s | Yes | Nothing |
+| returns HTTP 500 or resets | Balances and calls answer. `getBlockNumber()` usually throws | Not for block numbers | None we found |
+| returns HTTP 429 | Every read answers, but A may be hammered | No | Limit retries |
+| is 5 blocks behind | Changing values often throw "quorum not met" | Only for values that rarely change | None we found |
+| returns `null` for a mined receipt | Every read returns the receipt | Yes | Nothing |
+
+- **Hangs:** 400 of 400 reads answered; those that asked A waited about 0.5 s. This works because of timing in ethers, not a guarantee (see the two-URL hang). Don't set `quorum: 1` with three providers: it gives you the two-URL behaviour.
+- **HTTP 500:** balance, call and receipt reads answered within 0.5 s (400 of 400 for balances). `getBlockNumber()` threw "invalid numeric value" on 11 to 16 of 20 calls across runs, whenever it picked A, because ethers reads A's error as a block number. A rate-limit error inside HTTP 200 does the same. If A already fails at start-up, it's left out and the calls work.
+- **`getBlockNumber()` is also one block too high** when every backend is healthy ([#4557](https://github.com/ethers-io/ethers.js/issues/4557)).
+- **HTTP 429 with `Retry-After: 1`:** all 400 reads answered, but A got 12 requests within 40 ms each time it was asked, because ethers reads the header as milliseconds ([#5217](https://github.com/ethers-io/ethers.js/issues/5217) by snuff12, fix [#5218](https://github.com/ethers-io/ethers.js/pull/5218)). To limit retries, build each backend with `const req = new FetchRequest(url); req.setThrottleParams({ maxAttempts: 1 })`, then `new JsonRpcProvider(req, chainId, { staticNetwork: true })`. A then got 1 request each time, and all 400 reads still answered. The cost: a 429 is no longer retried on the same backend.
+- **HTTP 429 with no `Retry-After`** behaves like a hang: 400 of 400 answered.
+- **5 blocks behind:** if the value doesn't change between blocks, every read was current. If it does, a read that asks A needs B and C to agree. Just after a new block they can be a block apart, while A's stall timer holds back the third provider for 400 ms. With 1 s blocks in our fakes, about half of 30 reads threw in each run.
+
+**Transactions and block events while A returns HTTP 500** (healthy control in parentheses):
+- On a mined transaction, `tx.wait()` returned the receipt every time; `tx.wait(2)` threw "invalid numeric value" on half the tries or more (control: always worked).
+- `tx.wait(1, 15000)` on a transaction mined 2 blocks later timed out on about three tries in four (control: receipt in about 4 s every time).
+- In a plain Node process, that pending `tx.wait(1, 15000)` crashed the process on 20 of 100 tries (control: 0 of 100). ethers' receipt listener calls `getBlockNumber()` and nothing handles its rejection, so a `try`/`catch` around `wait()` can't stop it. A `process.on("unhandledRejection", ...)` handler keeps the process up, but it also hides every other unhandled rejection in your app.
+- `provider.on("block")` polls every 4 s and drops failed polls silently, so blocks arrived late: more than 10 s late in each run (control: about 3 s).
+
+### ethers v6, two URLs
+
+| When A... | A read that asks A first | Right? | Change |
+|---|---|---|---|
+| hangs | Waits 300 s, then throws | No | A third URL, or the wrapper below |
+| returns HTTP 500 or resets | Throws at once | No | A third URL, or the wrapper below |
+| returns HTTP 429 | Throws, or hangs | No | A third URL, or the wrapper below |
+| is behind, or returns `null` for a mined receipt | Returns A's wrong answer | No | A third URL, for values that rarely change |
+
+- **Settings:** none we tried fixes any of these.
+- **How often:** ethers picks the first backend at random, so about half the reads hit this.
+- **Hangs:** B starts after 0.4 s and answers, but ethers waits on A, then throws A's timeout error. A 2 s `FetchRequest` timeout on A makes it throw after 2 s, still without B's answer.
+- **HTTP 500 or a reset:** B is never asked.
+- **HTTP 429:** with `Retry-After: 1`, A gets 12 requests within 40 ms, then the read throws "exceeded maximum retry limit". With no header, ethers keeps retrying with backoff and the read hung past 8 s. `maxAttempts: 1` makes it throw at once. B's answer is never used.
+- **Wrong answers:** `quorum: 2` makes these reads throw "quorum not met" instead, and a 500 from A then fails the read too.
+- **Reported:** the hang and the server error are [#5248](https://github.com/ethers-io/ethers.js/issues/5248). An older report is [#2030](https://github.com/ethers-io/ethers.js/issues/2030) by LayneHaber (2021, v5; a 2024 comment says v6 too).
+
+**What to do with two URLs.** Add a third if you can; then the table above applies. Otherwise, for reads, skip `FallbackProvider` and ask each provider in turn ([first-answer.mjs](https://github.com/jaxernst/lasso-docs/blob/main/examples/viem-ethers-fallback/first-answer.mjs)):
+
+```js
+// Ask each provider in turn. Move on after `ms`, or on any error except a revert.
+// ethers reports every JSON-RPC error from eth_call as CALL_EXCEPTION, rate limits
+// included, so only an error with revert data, or one that says "revert", counts.
+const isRevert = (e) =>
+  e?.code === "CALL_EXCEPTION" && (e.data != null || /revert/i.test(e.info?.error?.message ?? ""));
+
+export async function firstAnswer(providers, read, ms = 2000) {
+  let lastError;
+  for (const provider of providers) {
+    let timer;
+    try {
+      return await Promise.race([
+        read(provider),
+        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`no answer in ${ms} ms`)), ms); }),
+      ]);
+    } catch (error) {
+      if (isRevert(error)) throw error;
+      lastError = error;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw lastError;
+}
+```
+
+```js
+import { FetchRequest, JsonRpcProvider } from "ethers";
+import { firstAnswer } from "./first-answer.mjs";
+
+const make = (url) => {
+  const req = new FetchRequest(url);
+  req.setThrottleParams({ maxAttempts: 1 });
+  return new JsonRpcProvider(req, 1, { staticNetwork: true });
+};
+const providers = [make(urlA), make(urlB)];
+const balance = await firstAnswer(providers, (p) => p.getBalance(address));
+```
+
+In 400 reads per fault, B answered 2 s after a hang and at once after every error we tried; every revert from A was thrown without asking B. The costs: a hung A costs 2 s on every read, a healthy call slower than 2 s moves on too, answers aren't compared, a revert from a provider that is behind is final, and the abandoned request stays open until its connection closes.
+
+Use it for reads. Send a transaction through one provider; if that times out, look the transaction up by hash before sending again, because sending through the next provider fills in the nonce and fees again and can sign a second transaction. `tx.wait()` on the result asks only the provider that answered.
+
+## ethers v5
+
+- **Plain `JsonRpcProvider` backends fail or stall every read** while one backend returns a 500 or hangs, because v5 checks every backend's network on each read ([#2837](https://github.com/ethers-io/ethers.js/issues/2837) by cliff0412; the fix, [#3247](https://github.com/ethers-io/ethers.js/pull/3247), was closed unmerged).
+- **Use `StaticJsonRpcProvider` instead.** With A returning a 500, every read then answered, with two URLs and with three (400 of 400 each). Reads that asked A first waited out v5's 750 ms stall timeout, because v5 moves on after a server error even with quorum 1. With A hanging, most reads answered after 750 ms. Some waited 120 s, v5's request timeout, before using another backend: up to 31 of 400 with two URLs and up to 34 of 400 with three, across runs with 40 clients reading at once. Node can fire the 750 ms timer a millisecond before `Date.now()` says it's due, and v5 then still counts A as in flight and starts nothing else.
+- **While a backend returns errors, each v5 read that asks it blocks Node's event loop** until the 750 ms stall timeout passes. v5 still counts the failed backend as in flight, has nothing to wait on, and loops on the clock without sending it another request. Nothing else in the process runs meanwhile: 750 ms per such read with two URLs, about 700 ms with three. With 40 clients reading at once and A always asked first, 240 to 280 of 400 reads took longer than 1.5 s, in two runs. v6 paused for under 30 ms.
+- If you can, move to ethers v6 with three URLs.
+
+## Rerun it
+
+Checked on 2026-12-23 against viem 2.58.15, ethers 6.18.0 and ethers 5.8.0, the latest releases on npm that day. Every row comes from local fake providers, one fault at a time, on the first provider (A). All linked issues were open that day, except #3247, closed unmerged.
+
+```sh
+git clone --depth 1 https://github.com/jaxernst/lasso-docs.git
+cd lasso-docs/examples/viem-ethers-fallback && npm ci --ignore-scripts && node rerun.mjs
+```
+
+It takes about seven minutes and prints PASS or FAIL per row; rows where ethers picks backends at random pass on a condition, such as "at least one read threw". [rerun-output.txt](https://github.com/jaxernst/lasso-docs/blob/main/examples/viem-ethers-fallback/rerun-output.txt) is the run behind this page. The "400 of 400" counts come from `node many-reads.mjs` ([output](https://github.com/jaxernst/lasso-docs/blob/main/examples/viem-ethers-fallback/many-reads-output.txt)), the event-loop pauses from `node loop-block.mjs` ([output](https://github.com/jaxernst/lasso-docs/blob/main/examples/viem-ethers-fallback/loop-block-output.txt)), and the crash count from `node wait-crash-run.mjs` ([output](https://github.com/jaxernst/lasso-docs/blob/main/examples/viem-ethers-fallback/wait-crash-output.txt)). Run it with nothing else busy, because the v5 timer rows depend on load, and with ports 8545 and 8546 free for the ranking example.
+
+Limits: one fault at a time on one provider, made-up 1 s blocks where values move, hung requests that never close on their own (real ones may, which shortens the ethers waits), HTTP only, transactions only as fakes, and nothing about how often each fault happens.

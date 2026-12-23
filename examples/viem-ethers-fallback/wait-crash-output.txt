@@ -1,0 +1,12 @@
+A returns HTTP 500: 20 of 100 processes crashed; {"exited 1: TypeError: invalid numeric value":20,"receipt status 1":22,"wait threw \"wait for transaction timeout\"":58}; receipts after 4043 to 12882 ms
+first crash stack, top frames:
+    at makeError (node_modules/ethers/lib.esm/utils/errors.js:125:21)
+    at assert (node_modules/ethers/lib.esm/utils/errors.js:151:15)
+    at assertArgument (node_modules/ethers/lib.esm/utils/errors.js:162:5)
+    at getNumber (node_modules/ethers/lib.esm/utils/maths.js:143:5)
+    at getFuzzyMode (node_modules/ethers/lib.esm/providers/provider-fallback.js:193:19)
+    at #checkQuorum (node_modules/ethers/lib.esm/providers/provider-fallback.js:447:30)
+    at #waitForQuorum (node_modules/ethers/lib.esm/providers/provider-fallback.js:511:46)
+    at #waitForQuorum (node_modules/ethers/lib.esm/providers/provider-fallback.js:532:41)
+healthy control: 0 of 100 processes crashed; {"receipt status 1":100}; receipts after 4036 to 4101 ms
+node wait-crash-run.mjs 100  36.61s user 6.90s system 7% cpu 9:39.17 total
