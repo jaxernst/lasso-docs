@@ -49,7 +49,7 @@ other field is optional:
 | `block_protection` | chain | The app polls the latest block and shouldn't see it go backwards |
 | `heads`: `live`, `standby`, `passive`, `off` | provider | You want to choose how Lasso tracks a provider's head; see [head tracking](#head-tracking) |
 | `background_observations` | provider | `false` stops background checks and idle recovery on a provider you're not actively using; defaults to `true`. `heads: off` only stops head observation |
-| `health_checks`: `standard` or `light` | chain | Lasso's checks should spend less of your provider quota |
+| `health_checks`: `standard` or `light` | chain | `light` spends much less of your provider quota and notices a stuck provider later; see [what checks cost](#what-background-checks-cost) |
 | `error_interpretation` | profile | You opt in to Lasso interpreting your providers' error messages |
 | `log_ranges`: `split` (default) or `single` | profile | A wide `eth_getLogs` range should go whole to one provider instead of serving as block-range slices across the chain's providers, returned as one response |
 | `limits`: `history_from`, `logs_span`, `methods_blocked` | provider | You know a limit Lasso hasn't learned, such as your plan's log-span cap or history depth |
@@ -178,12 +178,13 @@ every chain is. Only an explicit edit re-enables a provider.
 ## Head tracking
 
 Lasso tracks each provider's block height from the requests routed through it
-and a light background poll. Choose a mode per provider:
+and from background polls, which use your provider's quota. Choose a mode per
+provider:
 
 | `heads` | Behavior | Use it for |
 |---|---|---|
-| `passive` (default) | Traffic plus a light poll | Most providers |
-| `live` | A `newHeads` feed, updated every block | The provider you most want tracked closely |
+| `passive` (default) | Traffic plus a poll every two blocks, or every 5 seconds on faster chains | Most providers |
+| `live` | A `newHeads` feed, updated every block, plus a poll every minute | The provider you most want tracked closely |
 | `standby` | Opens a feed only when the chain has no healthy `live` feed | A backup for `live` |
 | `off` | No periodic head checks | Providers that bill per request |
 
@@ -202,6 +203,42 @@ chain's reference head by more than 10 seconds, converted to blocks at the
 chain's measured cadence. The evidence panel adds a **Head** row on a route
 judged behind the chain's newest observed block, or on another branch; that
 route is tried last for reads at the head until a fresher observation clears it.
+
+### What background checks cost
+
+Lasso checks each provider on each chain around the clock, using your key. One
+Lasso server checks a provider, however many regions serve your traffic. The
+main cost is `eth_blockNumber`:
+
+| Chain and setting | Requests per hour | Requests per month |
+|---|---|---|
+| 2-second blocks or faster, HTTP | 720 | 530,000 |
+| 2-second blocks or faster, HTTP and WebSocket | 1,440 | 1,050,000 |
+| 12-second blocks, HTTP | 150 | 110,000 |
+| 12-second blocks, HTTP and WebSocket | 300 | 220,000 |
+
+Those are per provider and per chain, so five 2-second chains on one HTTP key
+use about 2.6 million requests a month before your app sends any. Multiply by
+what your provider charges for `eth_blockNumber` and compare it with your plan,
+especially a free one.
+
+- **WebSocket doubles it.** With a `ws_url`, Lasso polls the HTTP and WebSocket
+  connections separately. Add one only when your app subscribes.
+- **`heads: live` swaps polls for block notices.** Lasso polls about 60 times an
+  hour and receives one notice per block: about 1.3 million a month on a
+  2-second chain. Check what your provider charges per notice.
+- **`health_checks: light` checks less often.** It polls once a minute on
+  2-second chains and every 96 seconds on 12-second chains, about 44,000 and
+  27,000 requests a month per connection. If a provider gets stuck just after a
+  check, Lasso can take until the next one to notice, so your app can get older
+  answers for longer. The standard setting polls every 5 and 24 seconds.
+- **Your app's own latest-block reads replace checks.** Routed
+  `eth_blockNumber` and latest `eth_getBlockByNumber` answers count; other
+  methods don't.
+
+Lasso also confirms each provider's chain ID every 30 minutes (every 6 hours
+with `light`), and rechecks a limit or refusal it has learned at most every 5
+minutes.
 
 ## Lasso learns your providers
 
