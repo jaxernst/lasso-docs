@@ -80,8 +80,9 @@ available.
 
 A route that background head rounds measure behind the other upstreams is
 deferred, not excluded, for requests that need the moving head; its need comes
-from the request's own parameters, and the deferral band scales with
-`block_time_ms`. See
+from the request's own parameters, and the deferral band scales with the
+chain's head-comparison block time (the profile's `block_time_ms`, else
+Lasso's shipped value for the chain, else 12 s). See
 [Head freshness](/advanced/block-sync#head-freshness) for the full rule.
 Unknown or stale evidence must not be interpreted as verified head agreement.
 See [block regression protection](/advanced/block-continuity) for the separate
@@ -111,8 +112,8 @@ chains:
 
 The profile body accepts only the `chains` mapping. A
 `routing.method_overrides` block is not supported. See the released
-[file schema](https://github.com/jaxernst/lasso-rpc/blob/v0.14.0/lib/lasso/config/file_schema.ex)
-and [configuration reference](https://github.com/jaxernst/lasso-rpc/blob/v0.14.0/docs/CONFIGURATION.md#provider-capabilities).
+[file schema](https://github.com/jaxernst/lasso-rpc/blob/v0.15.1/lib/lasso/config/file_schema.ex)
+and [configuration reference](https://github.com/jaxernst/lasso-rpc/blob/v0.15.1/docs/CONFIGURATION.md#provider-capabilities).
 
 ## Strategy ranking
 

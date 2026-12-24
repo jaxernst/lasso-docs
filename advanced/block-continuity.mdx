@@ -22,7 +22,8 @@ Applies to:
 A protected response on the same running Lasso server stays **at or above the
 live floor, or returns an error**, even if the upstream provider changes. The
 floor expires once its block age exceeds the agreement window plus one
-block time; after expiry, a lower head can be served if it is younger than
+block time: the chain's `block_time_ms`, else Lasso's shipped value for the
+chain, else 12 s; after expiry, a lower head can be served if it is younger than
 that window or its timestamp is strictly newer than the floor's. A floor
 installed with a missing or future-dated timestamp ages from installation,
 and a future-dated floor needs a strictly newer timestamp before it accepts a

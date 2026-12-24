@@ -13,29 +13,54 @@ Circuit breakers temporarily exclude failing upstream transports and admit recov
 
 Connection state, rate-limit cooldowns, lag, method restrictions and request parameters can exclude a provider even when its circuit is closed.
 
+## Cooldown and recovery
+
+An open circuit admits one recovery attempt after its cooldown
+(`recovery_timeout`, 1 second by default plus up to 5% jitter). Every open
+waits the same cooldown, whatever opened it and however many times it has
+reopened; cooldowns no longer grow with repeated failures. One successful
+half-open attempt closes the circuit, whatever failure class opened it. A
+request that times out while holding the half-open trial releases it instead
+of reopening the circuit, so the circuit stays half-open for the next caller
+rather than restarting the cooldown.
+
+A recovered provider returns to ordinary traffic on its first success, so a
+provider slower than some callers' budgets now serves them once a trial
+succeeds: such a caller spends its attempt's share of the budget on it and
+fails unless another provider answers in time, rather than being refused at
+once by an open circuit. A provider that answers once and then fails again
+reopens the circuit and repeats the cycle.
+
 ## Connection failures
 
-When an HTTP endpoint refuses connections, three failed connection attempts open
-its circuit. The first recovery test comes after 1 second, and each failed test
-doubles the wait up to 4 seconds, plus jitter. One successful request closes the
-circuit, so a recovered endpoint is back in rotation within seconds. While it is
-half-open, the endpoint keeps its usual place in the strategy's order, so ordinary
-traffic tests it even when background observations are off. Subscription replay
-works normally during that time.
+When an HTTP endpoint refuses connections, three failed connection attempts
+open its circuit, on the same cooldown as every other failure class. While the
+circuit is half-open with its trial free, the endpoint keeps its usual place
+in the strategy's order, so ordinary traffic tests it even when background
+observations are off. A half-open trial that connects and then times out
+(showing the endpoint accepts connections but not that it answers) gives up
+that priority; the route then ranks behind closed peers like any other
+half-open route until a success closes the circuit. Subscription replay works
+normally while an endpoint is recovering.
 
-Chain-identity probes record identity and health; routed requests and head polls
-decide when a circuit opens and recovers.
+Chain-identity probes record identity and health; routed requests and head
+polls, including a host's own system requests sent through the request
+pipeline, decide when a circuit opens and recovers. The probe coordinator's
+`eth_chainId` probes never close a circuit.
 
 ## Timeouts
 
-A request timeout is neutral to the circuit on its own — it shows only that a
-provider was slower than that attempt's share of one request's budget. It asks
-the health prober to check that instance on its next tick instead. The
-prober runs one probe of an instance at a time and counts consecutive probe
-timeouts; at two (five seconds each) it opens the HTTP circuit, so an upstream
-that accepts requests and never answers leaves rotation. A probe success
-resets only that count, and no other probe outcome reaches the breaker.
-Routed requests and head polls still drive its recovery.
+A request timeout while a circuit is closed is neutral to the circuit on its
+own: it shows only that a provider was slower than that attempt's share of
+one request's budget. It asks the health prober to check that instance on its
+next tick instead. The prober runs one probe of an instance at a time and
+counts consecutive probe timeouts; at two (five seconds each) it opens the
+HTTP circuit, so an upstream that accepts requests and never answers leaves
+rotation. A probe success resets only that count, and no other probe outcome
+reaches the breaker. Routed requests and head polls still drive its recovery.
+A WebSocket circuit has no probe coordinator; a hung live connection whose
+circuit is half-open leaves request timeouts half-open until a success closes
+it.
 
 ## Refusals that leave the circuit closed
 
@@ -86,10 +111,15 @@ Inspect the affected transport and region. An aggregate warning may represent on
 
 ```elixir
 config :lasso, :circuit_breaker,
-  failure_threshold: 5,     # Aggregate failure threshold; category thresholds also apply
-  success_threshold: 2,     # Consecutive successes to close
-  recovery_timeout: 60_000  # Base ms before half-open; category/backoff rules also apply
+  failure_threshold: 5,    # Aggregate failure threshold; category thresholds also apply
+  recovery_timeout: 1_000  # Cooldown in ms before an open circuit admits one attempt
 ```
+
+`recovery_timeout` is one flat cooldown, plus up to 5% jitter; it applies after
+the circuit opens and again after every failed half-open attempt, and does not
+grow with repeated failures. `success_threshold`, `category_recovery_timeouts`
+and `max_recovery_timeout` have no effect, and Lasso does not warn when they
+are set, so remove them.
 
 Circuit settings take effect when provider instances start; restart Lasso after changing application configuration. YAML reload does not restart existing circuit breakers.
 

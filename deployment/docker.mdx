@@ -3,7 +3,7 @@ title: Docker deployment
 description: Run, verify, configure, upgrade, and roll back the public RPC Core image.
 ---
 
-The example below installs the v0.14.0 container. Its image digest and
+The example below installs the v0.15.1 container. Its image digest and
 verification reports are on [versions and evidence](/releases-and-availability).
 
 The primary distribution is `ghcr.io/jaxernst/lasso-rpc`, with native Linux AMD64
@@ -12,7 +12,7 @@ requires Docker Compose and OpenSSL for generating local secrets:
 
 ```bash
 mkdir lasso && cd lasso
-curl --fail --location https://github.com/jaxernst/lasso-rpc/releases/download/v0.14.0/compose.yml --output compose.yml
+curl --fail --location https://github.com/jaxernst/lasso-rpc/releases/download/v0.15.1/compose.yml --output compose.yml
 (umask 077; printf 'SECRET_KEY_BASE=%s\nRELEASE_COOKIE=%s\n' "$(openssl rand -hex 64)" "$(openssl rand -hex 32)" > .env)
 docker compose up -d --wait
 curl --fail http://localhost:4000/api/health
@@ -56,7 +56,7 @@ gh attestation verify oci://ghcr.io/jaxernst/lasso-rpc@sha256:DIGEST \
 The signed attestation identifies the publication workflow. Platform BuildKit
 provenance records the pinned public source used for the build; the index also
 contains SBOMs. Source and publication-tooling revisions are recorded separately
-in `container-release.json`. See [Releasing](https://github.com/jaxernst/lasso-rpc/blob/v0.14.0/docs/RELEASING.md) for the verification
+in `container-release.json`. See [Releasing](https://github.com/jaxernst/lasso-rpc/blob/v0.15.1/docs/RELEASING.md) for the verification
 scope, first-publication access setup, and retry behavior.
 
 #### Custom profiles and credentials
@@ -91,7 +91,7 @@ Edit the YAML in `profiles/`, retaining a valid `public.yml`. Additional profile
 need matching filenames and frontmatter slugs: a profile with `slug: my-app` must
 be saved as `my-app.yml`. Lasso loads a profile only from a file named
 `<slug>.yml`; a file under any other name, such as `my-app.yaml`, is not loaded.
-See [Configuration](https://github.com/jaxernst/lasso-rpc/blob/v0.14.0/docs/CONFIGURATION.md)
+See [Configuration](https://github.com/jaxernst/lasso-rpc/blob/v0.15.1/docs/CONFIGURATION.md)
 for supported settings. Files must be readable by UID 10001 and directories
 traversable by that UID; host directories used for writable history must also be
 writable by UID 10001. Keep credential values in `.env` and reference them as
@@ -151,6 +151,58 @@ and reloading; application-side configuration saves need a writable mount.
    format, restore the matching backup according to its compatibility notes.
 
 Do not run `down --volumes` as an upgrade step.
+
+Upgrading from v0.15.0 to v0.15.1 needs no code, storage or configuration
+changes; the container upgrades with the new image alone. v0.15.1 changes only
+the bundled profiles' `eth_getLogs` settings. With v0.15.0's bundled `public`
+profile, a Base `eth_getLogs` range over 976 blocks is refused with
+`log_range_too_large`; in v0.15.1 bundled Base endpoints serve ranges up to
+42,496 blocks, `base_pocket` keeps its 750-block log history, and several
+free endpoints declare the narrower log ranges they accept.
+A data volume that already holds profiles keeps its own `public.yml` (step 4
+above), so merge those settings from the release's
+[public profile](https://github.com/jaxernst/lasso-rpc/blob/v0.15.1/config/profiles/public.yml)
+to get the fix.
+
+Before upgrading from a release before v0.15.0, save your current container
+logs: every release before v0.15.0 could print provider credentials in full (header values, the
+`Authorization` header Lasso builds from `api_key` or URL userinfo, `api_key`,
+`auth_headers`, `credentials`, and path/query secrets) in a crash report or an
+`inspect/1` of fleet or transport data, and recreating the container for the
+upgrade deletes them. v0.15.0 leaves these fields out of its own inspected and
+crash-reported data; `:observer`, `inspect` with `structs: false`, Erlang crash
+dumps and a host's own Finch telemetry handlers still see them. Check saved
+logs and anywhere they were copied for crash reports naming `headers:`,
+`api_key:`, `path:` or `query:`, and rotate any key that may have reached a
+place others can read. Plug 1.21.0 also fixes EEF-CVE-2026-155471, a
+world-readable upload temp directory; the generic 413 body on non-RPC paths
+now reads `Content Too Large`.
+
+Upgrading from v0.14.0 to v0.15.0 needs no storage or configuration changes;
+the container upgrades with the new image alone, but remove
+`success_threshold`, `category_recovery_timeouts` and `max_recovery_timeout`
+from `config :lasso, :circuit_breaker`: Lasso no longer reads them, and
+leaving them set logs no warning. A circuit's cooldown (`recovery_timeout`) is
+now 1 second plus up to 5% jitter instead of 60 seconds, the same for every
+failure class and every repeated open, and one successful half-open attempt
+closes the circuit regardless of what opened it
+([circuit breakers](/concepts/circuit-breakers)). A half-open request that
+times out now releases its trial instead of reopening the circuit. Expect
+traffic to move: a recovered provider returns to ordinary routing on its first
+success rather than after two, and a chain Lasso ships without an explicit
+`block_time_ms` now compares heads at Lasso's shipped block time for that
+chain instead of assuming 12 seconds, so a fast chain (Arbitrum One, BNB Smart
+Chain, Tempo and others) no longer treats a recently-polled upstream as behind
+([head freshness](/advanced/block-sync#head-freshness)). WebSocket reconnects
+now cap at 10 seconds instead of 30; a socket whose upstream stays down
+reconnects up to 10 times a minute at that cap instead of about 2. An
+`eth_getLogs` reply is now checked against the request's filter, and a
+confirmed mismatch fails over to another provider instead of being served
+([log filter check](/observability/request-metadata#eth_getlogs-filter-check)).
+The bundled `public` profile now serves `eth_getLogs` on BNB Smart Chain and
+caps Base's `base_pocket` log history at 750 blocks. It also refuses a Base
+`eth_getLogs` range over 976 blocks, which v0.15.1 fixes, so upgrade straight
+to v0.15.1.
 
 Upgrading from v0.13.0 to v0.14.0 needs no storage changes; the container
 upgrades with the new image alone. Declare historical depth per resource with
