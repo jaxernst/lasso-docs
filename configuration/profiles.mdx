@@ -48,6 +48,18 @@ chains:
 | `head_policy` | string | No | `off` (default), `local` (one process), or `global` (enrolled fleet). Global mode requires the [publication journal and fleet setup](/deployment/block-continuity) |
 | `routes` | object | No | Maps a method name, or `sends` (every request carrying a signed transaction), to `{only: [provider_id]}` or `{prefer: [provider_id]}`. Added in v0.12.0, replacing `transactions` |
 
+Without `block_time_ms`, head comparison (lag credit, the agreement band, the
+reference window) and the continuity floor lifetime use the value Lasso ships
+for the chain ID in `config/profiles/public.yml`, read when Lasso was built —
+not a later edited or mounted copy — or 12 s for a chain Lasso doesn't ship. A
+chain with no shipped value and at least two upstreams gets a warning logged
+when the node first publishes it and again after its configuration changes or
+the node restarts. Head-poll intervals (`probe_interval_ms` below) read only
+this field, never the shipped value, so a fast chain that leaves it out still
+polls every 12 s even though head comparison now uses the correct cadence. An
+explicit value always wins and is the only way to size any of these for a
+chain Lasso doesn't ship.
+
 ### Monitoring
 
 Controls probe frequency and the dashboard lag status threshold. Shared upstreams use the shortest configured probe interval across profiles; HTTP polling slows while WebSocket block updates are active.
@@ -151,8 +163,8 @@ A profile that still writes a chain `transactions` block fails to load.
 Replace `transactions: {providers: [relay], fallback: none}` with
 `routes: {sends: {only: [relay]}}` and `role: reserved` on each listed
 provider; `fallback: read_providers` becomes `prefer` in place of `only`.
-See the [routes configuration](https://github.com/jaxernst/lasso-rpc/blob/v0.14.0/docs/CONFIGURATION.md#routes-and-reserved-providers)
-and [routing behavior](https://github.com/jaxernst/lasso-rpc/blob/v0.14.0/docs/ROUTING.md#routes)
+See the [routes configuration](https://github.com/jaxernst/lasso-rpc/blob/v0.15.0/docs/CONFIGURATION.md#routes-and-reserved-providers)
+and [routing behavior](https://github.com/jaxernst/lasso-rpc/blob/v0.15.0/docs/ROUTING.md#routes)
 for the full contract, including the private-send example profile.
 
 ### WebSocket

@@ -84,7 +84,7 @@ upstream-backed RPC check for your actual method and provider pool.
 
 Lasso serves HTTP. Terminate TLS at your reverse proxy or load balancer. Set `PHX_HOST` to your public hostname. Production URL generation defaults to HTTPS; set `PHX_SCHEME=http` when serving locally without a TLS proxy.
 
-The [Caddy](https://github.com/jaxernst/lasso-rpc/blob/v0.14.0/deployment/proxy/Caddyfile) and [nginx](https://github.com/jaxernst/lasso-rpc/blob/v0.14.0/deployment/proxy/nginx.conf) examples in the repository keep the release on `127.0.0.1:4000` and expose one authenticated HTTPS origin.
+The [Caddy](https://github.com/jaxernst/lasso-rpc/blob/v0.15.0/deployment/proxy/Caddyfile) and [nginx](https://github.com/jaxernst/lasso-rpc/blob/v0.15.0/deployment/proxy/nginx.conf) examples in the repository keep the release on `127.0.0.1:4000` and expose one authenticated HTTPS origin.
 
 ---
 
@@ -100,6 +100,7 @@ The [Caddy](https://github.com/jaxernst/lasso-rpc/blob/v0.14.0/deployment/proxy/
 - [ ] Profile YAML validated with `bin/lasso check-config` before `bin/lasso reload`; unresolved `${ENV_VAR}` prevents readiness at cold start
 - [ ] Client request limits enforced at the reverse proxy; profile rate settings only configure the dashboard tester
 - [ ] TLS terminated at reverse proxy / load balancer, and the proxy speaks HTTP/1.1 to Lasso
+- [ ] Proxy upstream idle timeout set below Lasso's 65-second idle connection close, where your proxy allows it, so a request never lands on a connection Lasso is already closing
 - [ ] Console log drain configured; set `LOG_FORMAT=json` if your collector requires JSON
 - [ ] Each node's `GET /metrics` scrape restricted to the collector and labeled by instance
 - [ ] RPC and dashboard protected by reverse-proxy authentication or a private network boundary (Lasso OSS has no built-in client authentication)

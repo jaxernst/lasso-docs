@@ -63,7 +63,9 @@ GET /api/metrics/:chain
   
   <Expandable title="chain_performance properties">
     <ResponseField name="total_calls" type="integer">
-      Total number of RPC calls processed
+      Total number of RPC calls processed. Includes retained calls from a
+      provider since removed from the configuration, so this can exceed the
+      sum of `total_calls` over the `providers` array below
     </ResponseField>
     
     <ResponseField name="success_rate" type="number">
@@ -105,7 +107,8 @@ GET /api/metrics/:chain
 </ResponseField>
 
 <ResponseField name="providers" type="array" required>
-  Performance metrics for each provider
+  Performance metrics for each provider currently configured for this chain,
+  listed once each, including one with no retained call
   
   <Expandable title="provider properties">
     <ResponseField name="id" type="string">
@@ -116,24 +119,40 @@ GET /api/metrics/:chain
       Human-readable provider name
     </ResponseField>
     
-    <ResponseField name="score" type="number">
-      Relative provider ranking score; not a percentage or fixed 0-100 range
+    <ResponseField name="score" type="number | null">
+      Relative provider ranking score; not a percentage or fixed 0-100 range. `null` for a provider with no retained call
     </ResponseField>
     
-    <ResponseField name="success_rate" type="number">
-      Success fraction for this provider (0-1), rounded to two decimals
+    <ResponseField name="success_rate" type="number | null">
+      Success fraction for this provider (0-1), rounded to two decimals. `null` for a provider with no retained call
     </ResponseField>
     
     <ResponseField name="total_calls" type="integer">
-      Upstream attempts recorded for this provider
+      Upstream attempts recorded for this provider; `0` for one with none
     </ResponseField>
     
-    <ResponseField name="avg_latency_ms" type="number">
-      Average response latency in milliseconds
+    <ResponseField name="avg_latency_ms" type="number | null">
+      Average response latency in milliseconds. `null` for a provider with no retained call
     </ResponseField>
     
     <ResponseField name="calls_last_minute" type="integer">
-      Number of calls in the last minute
+      Number of calls in the last minute; `0` for a provider with none
+    </ResponseField>
+
+    <ResponseField name="http_circuit_state" type="string | null">
+      The provider's current HTTP circuit state: `closed`, `open`, `half_open` or `unavailable`. `null` when the node couldn't read it
+    </ResponseField>
+
+    <ResponseField name="ws_circuit_state" type="string | null">
+      The provider's current WebSocket circuit state, same values as `http_circuit_state`. `null` when the node couldn't read it
+    </ResponseField>
+
+    <ResponseField name="head_lag" type="number | null">
+      Blocks behind the latest head round's mark; `null` with no fresh measurement
+    </ResponseField>
+
+    <ResponseField name="blocks_behind" type="integer | null">
+      Blocks behind, as routing assesses the route against its routing plan; `null` with no fresh measurement
     </ResponseField>
   </Expandable>
 </ResponseField>
@@ -334,7 +353,7 @@ GET /api/metrics/:chain
 
 This includes chains configured only in another profile. The response's
 `available_chains` lists canonical chain names in `public`; see the released
-[metrics controller](https://github.com/jaxernst/lasso-rpc/blob/v0.14.0/lib/lasso_web/controllers/metrics_controller.ex).
+[metrics controller](https://github.com/jaxernst/lasso-rpc/blob/v0.15.0/lib/lasso_web/controllers/metrics_controller.ex).
 
 ## Use Cases
 

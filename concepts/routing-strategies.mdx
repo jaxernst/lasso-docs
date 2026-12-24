@@ -181,6 +181,17 @@ chains:
         priority: 2
 ```
 
+While the first eligible provider's circuit stays closed, priority keeps
+sending it reads first even when a lower-priority peer answers faster, so a
+provider that accepts requests and hangs holds the first attempt's share of
+each read's remaining time budget: about 600 ms of the default budget for
+`eth_blockNumber`, 1.2 s for `eth_getBalance` and similar reads, 3 s for
+`eth_call` and `eth_getLogs`, and more for costlier methods. Under steady
+traffic, two consecutive HTTP `eth_chainId` probe timeouts can
+open the hung provider's circuit about 10 to 12 seconds after its first read
+timeout; that is a best case, and a provider that keeps answering probes while
+its reads hang can keep taking the first attempt indefinitely.
+
 ## Health comes first
 
 Health tiers take precedence over strategy rank, and open circuits are
@@ -213,7 +224,7 @@ may fail over are defined in
 [provider selection](/concepts/provider-selection#execution-and-failover) and
 the [method contract](/api/supported-methods).
 
-This contract is grounded in the released [routing guide](https://github.com/jaxernst/lasso-rpc/blob/v0.14.0/docs/ROUTING.md),
-[Fastest](https://github.com/jaxernst/lasso-rpc/blob/v0.14.0/lib/lasso/core/selection/strategies/fastest.ex),
-[BalancedFast](https://github.com/jaxernst/lasso-rpc/blob/v0.14.0/lib/lasso/core/selection/strategies/balanced_fast.ex)
-and [execution envelope](https://github.com/jaxernst/lasso-rpc/blob/v0.14.0/lib/lasso/core/request/execution_envelope.ex).
+This contract is grounded in the released [routing guide](https://github.com/jaxernst/lasso-rpc/blob/v0.15.0/docs/ROUTING.md),
+[Fastest](https://github.com/jaxernst/lasso-rpc/blob/v0.15.0/lib/lasso/core/selection/strategies/fastest.ex),
+[BalancedFast](https://github.com/jaxernst/lasso-rpc/blob/v0.15.0/lib/lasso/core/selection/strategies/balanced_fast.ex)
+and [execution envelope](https://github.com/jaxernst/lasso-rpc/blob/v0.15.0/lib/lasso/core/request/execution_envelope.ex).
