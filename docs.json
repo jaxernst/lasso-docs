@@ -272,7 +272,6 @@
     ]
   },
   "redirects": [
-    {"source": "/redirect-check", "destination": "https://lasso.sh/terms"},
     {"source": "/support", "destination": "/support-security-lifecycle"},
     {
       "source": "/cloud/block-continuity",
