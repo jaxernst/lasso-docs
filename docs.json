@@ -157,11 +157,7 @@
                   "introduction",
                   "quickstart",
                   "installation",
-                  "guides/route-across-providers",
-                  "guides/private-sends",
-                  "guides/declarative-routing",
-                  "guides/viem-fallback",
-                  "guides/viem-ethers-fallback"
+                  "guides/route-across-providers"
                 ]
               },
               {
@@ -173,6 +169,15 @@
                   "concepts/provider-selection",
                   "concepts/circuit-breakers",
                   "concepts/provider-learning"
+                ]
+              },
+              {
+                "group": "Guides",
+                "pages": [
+                  "guides/viem-fallback",
+                  "guides/viem-ethers-fallback",
+                  "guides/private-sends",
+                  "guides/declarative-routing"
                 ]
               },
               {
