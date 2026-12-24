@@ -87,11 +87,13 @@ fresh observation from the other transport instead: a WebSocket route whose
 `newHeads` feed has gone quiet, once the feed is stale past
 `new_heads_staleness_threshold_ms` (35 s by default), is judged by that
 upstream's HTTP polls, and an HTTP route without its own fresh poll is judged
-by the upstream's WebSocket feed. Stale evidence is never borrowed: once the
-other transport's own evidence expires, the route reads unknown again. At a
-fixed block, a route whose own observation already reached it keeps that
-verdict rather than borrowing, and a route never borrows an observation below
-its own last height, since that most likely comes from a different backend.
+by the upstream's WebSocket feed. Stale evidence is never borrowed: when
+neither transport has a fresh observation, the route borrows nothing and reads
+unknown. For a read at a fixed block, a route whose own observation of any age
+already reached that block borrows nothing and reads unknown, and a route never
+borrows an observation below its own last height, since that most likely comes
+from a different backend. A moving-head read borrows the other transport's
+fresh observation at any height, because the upstream's round lag judges it.
 
 A round judges a profile only when at least two of its upstreams answered. A
 profile with fewer than two observed upstreams on a chain, or with background
@@ -129,8 +131,8 @@ for the remaining admission checks.
 - Verify a representative upstream-backed request; a healthy application
   endpoint does not prove that every provider is usable.
 
-The released [block-sync worker](https://github.com/jaxernst/lasso-rpc/blob/v0.15.0/lib/lasso/core/block_sync/worker.ex),
-[registry](https://github.com/jaxernst/lasso-rpc/blob/v0.15.0/lib/lasso/core/block_sync/registry.ex),
-[head suitability](https://github.com/jaxernst/lasso-rpc/blob/v0.15.0/lib/lasso/core/selection/head_suitability.ex),
-and [probe coordinator](https://github.com/jaxernst/lasso-rpc/blob/v0.15.0/lib/lasso/providers/probe_coordinator.ex)
-are the implementation references for v0.15.0.
+The released [block-sync worker](https://github.com/jaxernst/lasso-rpc/blob/v0.15.1/lib/lasso/core/block_sync/worker.ex),
+[registry](https://github.com/jaxernst/lasso-rpc/blob/v0.15.1/lib/lasso/core/block_sync/registry.ex),
+[head suitability](https://github.com/jaxernst/lasso-rpc/blob/v0.15.1/lib/lasso/core/selection/head_suitability.ex),
+and [probe coordinator](https://github.com/jaxernst/lasso-rpc/blob/v0.15.1/lib/lasso/providers/probe_coordinator.ex)
+are the implementation references for v0.15.1.

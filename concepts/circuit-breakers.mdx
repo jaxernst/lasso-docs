@@ -37,8 +37,8 @@ When an HTTP endpoint refuses connections, three failed connection attempts
 open its circuit, on the same cooldown as every other failure class. While the
 circuit is half-open with its trial free, the endpoint keeps its usual place
 in the strategy's order, so ordinary traffic tests it even when background
-observations are off. A half-open trial that connects and then times out —
-showing the endpoint accepts connections but not that it answers — gives up
+observations are off. A half-open trial that connects and then times out
+(showing the endpoint accepts connections but not that it answers) gives up
 that priority; the route then ranks behind closed peers like any other
 half-open route until a success closes the circuit. Subscription replay works
 normally while an endpoint is recovering.
@@ -51,7 +51,7 @@ pipeline, decide when a circuit opens and recovers. The probe coordinator's
 ## Timeouts
 
 A request timeout while a circuit is closed is neutral to the circuit on its
-own — it shows only that a provider was slower than that attempt's share of
+own: it shows only that a provider was slower than that attempt's share of
 one request's budget. It asks the health prober to check that instance on its
 next tick instead. The prober runs one probe of an instance at a time and
 counts consecutive probe timeouts; at two (five seconds each) it opens the
@@ -119,7 +119,7 @@ config :lasso, :circuit_breaker,
 the circuit opens and again after every failed half-open attempt, and does not
 grow with repeated failures. `success_threshold`, `category_recovery_timeouts`
 and `max_recovery_timeout` have no effect, and Lasso does not warn when they
-are set — remove them.
+are set, so remove them.
 
 Circuit settings take effect when provider instances start; restart Lasso after changing application configuration. YAML reload does not restart existing circuit breakers.
 

@@ -50,8 +50,8 @@ chains:
 
 Without `block_time_ms`, head comparison (lag credit, the agreement band, the
 reference window) and the continuity floor lifetime use the value Lasso ships
-for the chain ID in `config/profiles/public.yml`, read when Lasso was built —
-not a later edited or mounted copy — or 12 s for a chain Lasso doesn't ship. A
+for the chain ID in `config/profiles/public.yml`, read when Lasso was built
+(not a later edited or mounted copy), or 12 s for a chain Lasso doesn't ship. A
 chain with no shipped value and at least two upstreams gets a warning logged
 when the node first publishes it and again after its configuration changes or
 the node restarts. Head-poll intervals (`probe_interval_ms` below) read only
@@ -163,8 +163,8 @@ A profile that still writes a chain `transactions` block fails to load.
 Replace `transactions: {providers: [relay], fallback: none}` with
 `routes: {sends: {only: [relay]}}` and `role: reserved` on each listed
 provider; `fallback: read_providers` becomes `prefer` in place of `only`.
-See the [routes configuration](https://github.com/jaxernst/lasso-rpc/blob/v0.15.0/docs/CONFIGURATION.md#routes-and-reserved-providers)
-and [routing behavior](https://github.com/jaxernst/lasso-rpc/blob/v0.15.0/docs/ROUTING.md#routes)
+See the [routes configuration](https://github.com/jaxernst/lasso-rpc/blob/v0.15.1/docs/CONFIGURATION.md#routes-and-reserved-providers)
+and [routing behavior](https://github.com/jaxernst/lasso-rpc/blob/v0.15.1/docs/ROUTING.md#routes)
 for the full contract, including the private-send example profile.
 
 ### WebSocket

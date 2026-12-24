@@ -140,15 +140,15 @@ GET /api/metrics/:chain
     </ResponseField>
 
     <ResponseField name="http_circuit_state" type="string | null">
-      The provider's current HTTP circuit state: `closed`, `open`, `half_open` or `unavailable`. `null` when the node couldn't read it
+      The provider's current HTTP circuit state: `closed`, `open`, `half_open` or `unavailable`. A circuit the node couldn't read reports `unavailable`; `null` only when the node has no connection row for the provider
     </ResponseField>
 
     <ResponseField name="ws_circuit_state" type="string | null">
-      The provider's current WebSocket circuit state, same values as `http_circuit_state`. `null` when the node couldn't read it
+      The provider's current WebSocket circuit state, same values as `http_circuit_state`. A circuit the node couldn't read reports `unavailable`; `null` only when the node has no connection row for the provider
     </ResponseField>
 
-    <ResponseField name="head_lag" type="number | null">
-      Blocks behind the latest head round's mark; `null` with no fresh measurement
+    <ResponseField name="head_lag" type="string | null">
+      The provider's head status: `synced`, `lagging`, `degraded_no_data` or `unavailable`. `null` only when the node has no connection row for the provider. The block count is `blocks_behind`
     </ResponseField>
 
     <ResponseField name="blocks_behind" type="integer | null">
@@ -353,7 +353,7 @@ GET /api/metrics/:chain
 
 This includes chains configured only in another profile. The response's
 `available_chains` lists canonical chain names in `public`; see the released
-[metrics controller](https://github.com/jaxernst/lasso-rpc/blob/v0.15.0/lib/lasso_web/controllers/metrics_controller.ex).
+[metrics controller](https://github.com/jaxernst/lasso-rpc/blob/v0.15.1/lib/lasso_web/controllers/metrics_controller.ex).
 
 ## Use Cases
 
