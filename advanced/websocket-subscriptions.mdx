@@ -52,13 +52,16 @@ state.
 
 Recovery also has a replay allowance, an attempt budget and a memory bound.
 When no source covers the missed range in time, or replay, history or buffer
-limits run out, Lasso closes the client with `1011` instead of delivering a
-gap. The application reconnects and reconciles its durable checkpoint.
+limits run out, Lasso closes the client with `1011`, so your app knows to
+reconnect and catch up from its checkpoint.
 
 Log delivery is not exactly-once. Lasso suppresses a repeated log within its
 active history, and a log from below the last delivered block can arrive after
 it, so sort by block number and log index when you need block order. A
 removal announced only by a replacement that fails mid-recovery can be lost.
+Backfilled logs are as complete as the provider that serves them. If your app
+depends on every event, read recent blocks again with `eth_getLogs` once they're
+a few minutes old.
 
 Use the [v0.15.1 configuration reference](https://github.com/jaxernst/lasso-rpc/blob/v0.15.1/docs/CONFIGURATION.md)
 for supported configuration keys. The released

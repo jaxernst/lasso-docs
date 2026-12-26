@@ -224,8 +224,8 @@ then each chain's activated fork.
 ## Limits
 
 - Subscription recovery is bounded by a replay window and a deadline. When it
-  can't complete, the socket closes with code 1011 rather than skip events;
-  the client reconnects and resubscribes.
+  can't complete, the socket closes with code 1011, and the client reconnects,
+  resubscribes and catches up from its own checkpoint.
 - Subscriptions don't move between profiles.
 - Clients handle network disconnects, duplicates around a reconnect, and their
   own checkpoints for indexer-grade processing.
