@@ -47,7 +47,7 @@ other field is optional:
 | `headers` | provider | The provider authenticates with secret request headers, shared by its HTTP and WebSocket endpoints |
 | List order | provider | You use the `priority` strategy; first is preferred |
 | `block_protection` | chain | The app polls the latest block and shouldn't see it go backwards |
-| `heads`: `live`, `standby`, `passive`, `off` | provider | You want to choose how Lasso tracks a provider's head; see [head tracking](#head-tracking) |
+| `heads`: `live`, `passive`, `off` | provider | You want to choose how Lasso tracks a provider's head; see [head tracking](#head-tracking) |
 | `background_observations` | provider | `false` stops background checks and idle recovery on a provider you're not actively using; defaults to `true`. `heads: off` only stops head observation |
 | `health_checks`: `standard` or `light` | chain | `light` spends much less of your provider quota and notices a stuck provider later; see [what checks cost](#what-background-checks-cost) |
 | `error_interpretation` | profile | You opt in to Lasso interpreting your providers' error messages |
@@ -91,7 +91,17 @@ A malformed route or role returns 422 `invalid_config` with the field's path
 in `details`; the retired `transactions` field is refused by name. `GET` and
 the dry run list `route_gaps`: a routed provider that's off or refuses the
 route's requests, and a reserved provider no route names; those requests fail
-closed until you fix the route.
+closed until you fix the route. `route_gaps` judges `sends` by
+`eth_sendRawTransaction`, as Core does when it loads a profile, so a provider
+that refuses only that method is a gap even when the method has its own route.
+
+The dry run also returns `route_preview`: for each route and for `other`
+requests, which providers can receive them and who is excluded. Providers in
+`listed` go first, in that order, on every strategy; the `pool` follows in
+the order shown when the RPC URL uses `pool_order_path` in place of
+`{chain}`, and otherwise orders by its own strategy. Check it before saving:
+while `restricted` is false, every provider in `pool` can receive those
+requests.
 
 Editing rules:
 
@@ -185,7 +195,6 @@ provider:
 |---|---|---|
 | `passive` (default) | Traffic plus a poll every two blocks, or every 5 seconds on faster chains | Most providers |
 | `live` | A `newHeads` feed, updated every block, plus a poll every minute | The provider you most want tracked closely |
-| `standby` | Opens a feed only when the chain has no healthy `live` feed | A backup for `live` |
 | `off` | No periodic head checks | Providers that bill per request |
 
 Head modes don't change which providers serve client subscriptions. Omitting
@@ -307,7 +316,7 @@ instead; it works without protection.
 | Call | Result |
 |---|---|
 | `GET /api/v1/profiles`, `GET /api/v1/profiles/{slug}` | Document, revision, provider status and knowledge; URLs and header values are never returned |
-| `GET /api/v1/profiles/{slug}` with `Accept: application/yaml` | A Lasso RPC Core YAML file with secrets replaced by environment references. A `standby` provider exports with a comment: it subscribes as Core's own fallback only when no provider on the chain is live. A provider Lasso Cloud doesn't serve (turned off, unverified or serving no data) is left out and named in the header comment. Chain `routes` and provider `role` export as written for RPC Core v0.12.0 or later; a chain with `route_gaps` can't export, because Core refuses to load them. A provider's `limits.history_from` exports as Core's `archival: false` with the chain's `selection.archival_threshold`, plus `max_block_age` for a shallower state age. Returns 422 `invalid_config` with a setting's path when a chain holds a setting the supported Core release can't read, or when a `history_from` can't be exported: give every history resource one age (a shallower `state` age is allowed), use the same age on every age-limited provider of a chain, and replace any `{block: N}` depth with an age |
+| `GET /api/v1/profiles/{slug}` with `Accept: application/yaml` | A Lasso RPC Core YAML file with secrets replaced by environment references. Older `heads: standby` input is stored and exported as passive. A provider Lasso Cloud doesn't serve (turned off, unverified or serving no data) is left out and named in the header comment. Chain `routes` and provider `role` export as written for RPC Core v0.12.0 or later; a chain with `route_gaps` can't export, because Core refuses to load them. A provider's `limits.history_from` exports as Core's `archival: false` with the chain's `selection.archival_threshold`, plus `max_block_age` for a shallower state age. Returns 422 `invalid_config` with a setting's path when a chain holds a setting the supported Core release can't read, or when a `history_from` can't be exported: give every history resource one age (a shallower `state` age is allowed), use the same age on every age-limited provider of a chain, and replace any `{block: N}` depth with an age |
 | `DELETE /api/v1/profiles/{slug}` | Removes the profile with its providers and revisions ([what deletion removes](/cloud/data-handling#how-lasso-holds-your-provider-credentials)); URLs naming it return 404 `unknown_profile`, and open WebSocket connections on it close with the same reason |
 
 ## Limits

@@ -469,20 +469,28 @@ sweep; Lasso learns which methods a provider refuses from traffic.
 
 Lasso tracks each provider's block height from the head reads routed through
 it and from background checks. A `ws_url` provides WebSocket capability;
-`heads: live` selects a per-block `newHeads` feed, and `heads: standby`
-supplies an elected fallback when no live feed is healthy. Unset `heads` means
-passive.
+`heads: live` selects a per-block `newHeads` feed. Unset `heads` means passive.
 A provider with the same URL and credentials in several profiles is tracked once.
 On providers that bill per request, choose `heads: passive` for poll-based head
 tracking or `heads: off` to disable periodic head collection for that reference,
 retaining `ws_url` for client subscriptions. Off removes this reference’s periodic head demand; shared instances collect
 heads for enabled references. Neither mode disables permitted identity/capability
 checks or client subscription usage; `health_checks: light` slows background
-polls and identity checks. A `reserved` provider gets no background traffic; an
-explicit `heads` mode keeps the head work it asks for.
+polls and identity checks. `role: "reserved"` limits which requests a provider
+serves, not all contact: chain checks can still reach it, including after
+activation. Omitted `heads` means passive on a reserved provider too, so a route
+that names it for `eth_blockNumber` can allow periodic calls. To stop this
+reference's head demand, send `heads: off` in every replacement; client requests,
+chain checks and work other profiles ask of a shared provider continue.
 
-1. `?dry_run=true` returns the changes and each provider's chain check without
-   storing anything, and needs no Custom access.
+1. `?dry_run=true` returns the changes, each provider's chain check and
+   `route_preview` without storing anything, and needs no Custom access.
+   `route_preview` shows, for each route and for `other` requests, which providers
+   can receive them and who is excluded. Providers in `listed` go first, in that
+   order, on every strategy. The `pool` follows in the order shown when the RPC URL
+   uses `pool_order_path` in place of `{chain}`; other URLs, including the default,
+   order the pool by their own strategy. Check it before saving: while `restricted` is
+   false, every provider in `pool` can receive those requests.
 2. Holding a profile needs Custom access. An account that has never had Custom
    access gets seven free days, with no payment, when it saves its first profile;
    the `PUT` and `GET` responses' `trial_ends_at` says when they end, and in their
@@ -524,7 +532,8 @@ explicit `heads` mode keeps the head work it asks for.
    observed only). Provider URLs and header values are never returned.
 
 Omitting a provider removes it; omitting a provider's `url` keeps the stored
-one. Omitted `heads` in a whole replacement resets that provider to passive.
+one. Omitted `heads` in a whole replacement resets that provider to passive, even a
+reserved one.
 **Narrow providers** with chain `routes` and provider `role`. `role: "reserved"`
 takes a provider out of the chain's general pool, so it serves only routes that
 name it. A route is keyed by a JSON-RPC method name or `sends` (every
@@ -555,8 +564,7 @@ to send every range whole to one provider; omitted or `split`, wide ranges are
 sliced.
 
 `Accept: application/yaml` exports compatible head policies for self-hosted Lasso RPC
-Core. A provider with `heads: standby` exports with Core subscription settings and a
-comment: the first standby provider subscribes when no provider on the chain is live.
+Core. Older `heads: standby` input is stored and exported as passive.
 Providers Lasso Cloud doesn't serve (turned off, unverified or serving no data) are left out and listed in the header comment, and `log_ranges` is
 left out because Core does not read it yet. Chain `routes` and provider `role` export as
 written and need Lasso RPC Core v0.12.0 or later; a chain with `route_gaps` can't export,
