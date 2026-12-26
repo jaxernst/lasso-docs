@@ -54,10 +54,12 @@ Lasso takes up to 50 calls in one batch and ethers sends up to 100, so
 `batchMaxCount` keeps each batch small enough.
 
 **For events, use the WebSocket provider.** Over HTTP, `provider.on(filter)` and
-`contract.on(...)` get no events, because ethers asks for a filter with
-`eth_newFilter` and Lasso doesn't serve HTTP filters. Don't work around it with
-`polling: true` on fast chains: on Base, each listener makes about 285
-`eth_getLogs` calls a minute, all of them charged, and gets the same event many
+`contract.on(...)` get no events and log an error, because ethers asks for a
+filter with `eth_newFilter` and Lasso doesn't serve HTTP filters.
+
+`polling: true` makes ethers search with `eth_getLogs` instead. On Ethereum
+that's about 5 calls a minute. On fast chains it's far more, about 285 a minute
+on Base for each event filter, all of them charged, and each event arrives many
 times. On any chain, one failed search can stop a Node app, because ethers
 doesn't catch it.
 
@@ -88,6 +90,9 @@ while (true) {
 It moves on only after your app has handled every log, so a failed search skips
 nothing. If `handleLog` fails, it gets the same logs again until it succeeds, so
 make it safe to run twice on the same log.
+
+If a search is refused because its range is too wide (`-32602`), use a smaller span
+than 999 blocks.
 
 ## Foundry, Hardhat and indexers
 
