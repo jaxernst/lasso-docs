@@ -64,7 +64,7 @@ gh attestation verify oci://ghcr.io/jaxernst/lasso-rpc@sha256:DIGEST \
 The signed attestation identifies the publication workflow. Platform BuildKit
 provenance records the pinned public source used for the build; the index also
 contains SBOMs. Source and publication-tooling revisions are recorded separately
-in `container-release.json`. See [Releasing](https://github.com/jaxernst/lasso-rpc/blob/v0.15.1/docs/RELEASING.md) for the verification
+in `container-release.json`. See [Releasing](https://github.com/jaxernst/lasso-rpc/blob/v0.16.1/docs/RELEASING.md) for the verification
 scope, first-publication access setup, and retry behavior.
 
 #### Custom profiles and credentials
@@ -99,7 +99,7 @@ Edit the YAML in `profiles/`, retaining a valid `public.yml`. Additional profile
 need matching filenames and frontmatter slugs: a profile with `slug: my-app` must
 be saved as `my-app.yml`. Lasso loads a profile only from a file named
 `<slug>.yml`; a file under any other name, such as `my-app.yaml`, is not loaded.
-See [Configuration](https://github.com/jaxernst/lasso-rpc/blob/v0.15.1/docs/CONFIGURATION.md)
+See [Configuration](https://github.com/jaxernst/lasso-rpc/blob/v0.16.1/docs/CONFIGURATION.md)
 for supported settings. Files must be readable by UID 10001 and directories
 traversable by that UID; host directories used for writable history must also be
 writable by UID 10001. Keep credential values in `.env` and reference them as
@@ -215,7 +215,10 @@ the cookie, check these changes:
   on `base_publicnode`; Base then refuses `newHeads` subscriptions.
 - **Private certificate authorities:** Lasso now checks upstream certificates
   against the operating system's certificate store. If you set `cacerts_path`
-  and that store is empty or unreadable, Lasso refuses to start.
+  and that store is empty or unreadable, Lasso refuses to start. Without
+  `cacerts_path`, an empty or unreadable store instead starts the node with a
+  warning and verifies upstreams against Mint's bundled fallback roots until
+  the operating system's store becomes readable, which needs no restart.
 
 Upgrading from v0.15.0 to v0.15.1 needs no code, storage or configuration
 changes; the container upgrades with the new image alone. v0.15.1 changes only

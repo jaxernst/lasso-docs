@@ -48,6 +48,13 @@ polls, including a host's own system requests sent through the request
 pipeline, decide when a circuit opens and recovers. The probe coordinator's
 `eth_chainId` probes never close a circuit.
 
+A closed circuit remembers whether a client request has failed since the
+last success. A client success always clears the failure count. A system
+request's success, such as a head poll's, clears the count only when no
+client request has failed since the last success; otherwise it keeps the
+count, so client reads that keep failing between successful head polls still
+open the circuit at the threshold instead of being masked by them.
+
 ## Timeouts
 
 A request timeout while a circuit is closed is neutral to the circuit on its
