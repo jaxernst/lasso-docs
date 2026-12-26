@@ -73,8 +73,9 @@ require an archival provider.
 History depth, log ranges and method support depend on your upstreams. Lasso
 forwards a signed transaction once, or as the same bytes to up to three of a
 chain's `sends`-routed providers in turn, and does not manage nonces.
-HTTP filter IDs are provider-local. WebSocket failover backfills `newHeads` and
-logs within bounds.
+HTTP filter methods such as `eth_newFilter` are rejected with `-32601`: use
+`eth_getLogs` or a WebSocket subscription. WebSocket failover backfills
+`newHeads` and logs within bounds.
 
 ## Links
 

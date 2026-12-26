@@ -51,10 +51,13 @@ const subscriber = new WebSocketProvider(`${process.env.LASSO_WS_URL}/base`, 845
 ```
 
 `polling: true` makes `provider.on(...)` poll with `eth_getLogs` instead of
-HTTP filters, which Lasso doesn't serve. ethers checks for new blocks every 4
-seconds. On faster chains such as Base and Arbitrum it can deliver the same
-event more than once, so use the WebSocket provider for events there. If your
-app must use HTTP, read the logs in a loop of your own:
+HTTP filters, which Lasso doesn't serve. Lasso takes up to 50 calls in one batch
+and ethers sends up to 100, so `batchMaxCount` keeps each batch small enough.
+
+**For events, use the WebSocket provider.** On fast chains such as Base and
+Arbitrum, polling can deliver the same event more than once. On any chain, one
+failed search can stop a Node app, because ethers doesn't catch it. If your app
+must use HTTP, read the logs in a loop of your own:
 
 ```ts
 let next = await provider.getBlockNumber();
@@ -64,7 +67,7 @@ while (true) {
     const to = Math.min((await provider.getBlockNumber()) - 5, next + 999);
     if (to >= next) {
       const logs = await provider.getLogs({ address, topics, fromBlock: next, toBlock: to });
-      logs.forEach(handleLog);
+      for (const log of logs) await handleLog(log);
       next = to + 1;
     }
   } catch {
@@ -74,11 +77,8 @@ while (true) {
 }
 ```
 
-It moves on only after your app has handled the logs, so a failed search skips
-nothing. If `handleLog` itself fails, it gets the same logs again.
-
-Lasso takes up to 50 calls in one batch and ethers sends up to 100, so
-`batchMaxCount` keeps each batch small enough.
+It moves on only after your app has handled every log, so a failed search skips
+nothing. If `handleLog` fails, it gets the same logs again until it succeeds.
 
 ## Foundry, Hardhat and indexers
 
