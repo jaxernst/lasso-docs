@@ -34,7 +34,7 @@ chains:
       size: xl
 
     providers:
-      - id: "ethereum_llamarpc"
+      - id: "ethereum_drpc"
         # ...
 ```
 
@@ -163,8 +163,8 @@ A profile that still writes a chain `transactions` block fails to load.
 Replace `transactions: {providers: [relay], fallback: none}` with
 `routes: {sends: {only: [relay]}}` and `role: reserved` on each listed
 provider; `fallback: read_providers` becomes `prefer` in place of `only`.
-See the [routes configuration](https://github.com/jaxernst/lasso-rpc/blob/v0.15.1/docs/CONFIGURATION.md#routes-and-reserved-providers)
-and [routing behavior](https://github.com/jaxernst/lasso-rpc/blob/v0.15.1/docs/ROUTING.md#routes)
+See the [routes configuration](https://github.com/jaxernst/lasso-rpc/blob/v0.16.1/docs/CONFIGURATION.md#routes-and-reserved-providers)
+and [routing behavior](https://github.com/jaxernst/lasso-rpc/blob/v0.16.1/docs/ROUTING.md#routes)
 for the full contract, including the private-send example profile.
 
 ### WebSocket
