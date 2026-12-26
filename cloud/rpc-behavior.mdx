@@ -9,12 +9,12 @@ Lasso handles each method by whether it's safe to retry, depends on history,
 or holds state on one provider. Use this table to plan each workload's rollout;
 the sections below give the details.
 
-Transaction dispatch differs between the hosted service and self-hosted engine:
+Each product sends a signed transaction like this:
 
 | Product | `eth_sendRawTransaction` dispatch |
 |---|---|
 | Lasso Cloud | Same signed bytes to the next provider, within an allowance of three sends; sender faults stop retries. A final hash lookup can recover an accepted transaction. |
-| RPC Core | One upstream dispatch; with a chain's [`sends` route](/configuration/profiles#routes-and-reserved-providers), the same bytes to up to three allowed providers in turn. Reconcile an uncertain result by hash. |
+| RPC Core | Same signed bytes to up to three providers, one at a time; sender faults stop retries. A chain's [`sends` route](/configuration/profiles#routes-and-reserved-providers) chooses which providers it can use. Before returning an error, Lasso looks the transaction up by hash. |
 
 | Workload | Failover | What your app owns |
 |---|---|---|

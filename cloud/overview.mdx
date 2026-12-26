@@ -9,8 +9,10 @@ A single provider URL fails whenever that provider does: an outage, a rate
 limit, a slow region or a method it doesn't serve becomes your app's error.
 Lasso replaces it with one standard JSON-RPC endpoint that routes every request
 across a pool of providers. It measures each provider's latency and health per
-kind of request, orders them by the strategy you pick, and fails over before
-your app sees the error. Every response says what served it and what it cost.
+kind of request, orders them by the strategy you pick, and moves a retryable
+failure to the next provider within the same request. Response headers show the
+pool that served each request and what it cost; add `include_meta` to see which
+provider answered.
 
 Your app keeps speaking JSON-RPC; only the URL changes. An agent can create a
 working endpoint with one HTTP request and no signup:
