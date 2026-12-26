@@ -53,8 +53,29 @@ const subscriber = new WebSocketProvider(`${process.env.LASSO_WS_URL}/base`, 845
 `polling: true` makes `provider.on(...)` poll with `eth_getLogs` instead of
 HTTP filters, which Lasso doesn't serve. ethers checks for new blocks every 4
 seconds. On faster chains such as Base and Arbitrum it can deliver the same
-event more than once, so use the WebSocket provider for events there. Over HTTP,
-skip repeats by `log.blockHash` and `log.index`.
+event more than once, so use the WebSocket provider for events there. If your
+app must use HTTP, read the logs in a loop of your own:
+
+```ts
+let next = await provider.getBlockNumber();
+while (true) {
+  try {
+    // A few blocks behind the newest, whose logs may not be ready yet.
+    const to = Math.min((await provider.getBlockNumber()) - 5, next + 999);
+    if (to >= next) {
+      const logs = await provider.getLogs({ address, topics, fromBlock: next, toBlock: to });
+      logs.forEach(handleLog);
+      next = to + 1;
+    }
+  } catch {
+    console.warn("Something failed, reading the same blocks again");
+  }
+  await new Promise((resolve) => setTimeout(resolve, 2000));
+}
+```
+
+It moves on only after your app has handled the logs, so a failed search skips
+nothing. If `handleLog` itself fails, it gets the same logs again.
 
 Lasso takes up to 50 calls in one batch and ethers sends up to 100, so
 `batchMaxCount` keeps each batch small enough.
