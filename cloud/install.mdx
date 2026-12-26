@@ -78,7 +78,8 @@ while (true) {
 ```
 
 It moves on only after your app has handled every log, so a failed search skips
-nothing. If `handleLog` fails, it gets the same logs again until it succeeds.
+nothing. If `handleLog` fails, it gets the same logs again until it succeeds, so
+make it safe to run twice on the same log.
 
 ## Foundry, Hardhat and indexers
 
