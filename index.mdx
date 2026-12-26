@@ -1,6 +1,6 @@
 ---
 title: Lasso documentation
-description: Lasso is one fast, resilient JSON-RPC endpoint for EVM chains. It routes every request across many providers by live latency and health, fails over before your app sees an error, and shows what served each call.
+description: Lasso is one fast, resilient JSON-RPC endpoint for EVM chains. It routes every request across many providers by live latency and health, moves a retryable failure to the next provider within the same request, and can show what served each call.
 canonical: https://docs.lasso.sh/
 ---
 
@@ -8,8 +8,9 @@ canonical: https://docs.lasso.sh/
 
 Lasso is one JSON-RPC endpoint for EVM chains that routes every request across
 many providers. It measures each provider's latency and health per kind of
-request, sends each call to the right one, and fails over before your app sees
-an error. Your app keeps standard JSON-RPC; only the URL changes.
+request, sends each call to the right one, and moves a retryable failure to the
+next provider within the same request. Your app keeps standard JSON-RPC; only
+the URL changes.
 
 ## Why not a single provider URL
 
