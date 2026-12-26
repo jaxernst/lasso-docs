@@ -3,8 +3,16 @@ title: Docker deployment
 description: Run, verify, configure, upgrade, and roll back the public RPC Core image.
 ---
 
-The example below installs the v0.15.1 container. Its image digest and
+The example below installs the v0.16.1 container. Its image digest and
 verification reports are on [versions and evidence](/releases-and-availability).
+
+<Warning>
+**Set `RELEASE_COOKIE` if you run a container older than v0.16.1 without one.**
+Anyone who can reach its Erlang clustering ports can run code in Lasso and read
+your provider keys. The Compose file on this page already sets a cookie. See
+who can reach those ports and
+[what to do](/deployment/docker#set-a-private-cookie).
+</Warning>
 
 The primary distribution is `ghcr.io/jaxernst/lasso-rpc`, with native Linux AMD64
 and ARM64 images. Use the Compose attachment from the release you select. It
@@ -12,7 +20,7 @@ requires Docker Compose and OpenSSL for generating local secrets:
 
 ```bash
 mkdir lasso && cd lasso
-curl --fail --location https://github.com/jaxernst/lasso-rpc/releases/download/v0.15.1/compose.yml --output compose.yml
+curl --fail --location https://github.com/jaxernst/lasso-rpc/releases/download/v0.16.1/compose.yml --output compose.yml
 (umask 077; printf 'SECRET_KEY_BASE=%s\nRELEASE_COOKIE=%s\n' "$(openssl rand -hex 64)" "$(openssl rand -hex 32)" > .env)
 docker compose up -d --wait
 curl --fail http://localhost:4000/api/health
@@ -151,6 +159,63 @@ and reloading; application-side configuration saves need a writable mount.
    format, restore the matching backup according to its compatibility notes.
 
 Do not run `down --volumes` as an upgrade step.
+
+#### Set a private cookie
+
+Set `RELEASE_COOKIE` if you run the container without one. Before v0.16.1, a
+container started without a cookie opened Erlang's clustering ports,
+protected only by a secret that is the same in every copy of that image. A
+standalone archive started with `CLUSTER_DNS_QUERY` and no cookie did the same.
+Anyone who could reach those ports could run code in Lasso and read its
+provider keys
+([advisory](https://github.com/jaxernst/lasso-rpc/security/advisories/GHSA-4fh4-qgq9-wfm9)).
+
+| Your setup | What to do |
+| --- | --- |
+| Installed with the release's `compose.yml` | You already have a cookie and aren't affected. Upgrade as above |
+| A container without `RELEASE_COOKIE` | Upgrade to v0.16.1. If you can't yet, set a private cookie and recreate the container |
+| An archive with `CLUSTER_DNS_QUERY` and no `RELEASE_COOKIE` | Upgrade to v0.16.1. If you can't yet, set a private cookie and restart |
+| Several nodes in a cluster | Set the same private cookie on every node before you upgrade. A node without one runs alone, and the dashboard stops showing the others |
+
+Generate a cookie with `openssl rand -hex 32`.
+
+If you publish only port 4000, the clustering ports stay closed outside the
+host, unless the container uses host networking. Other containers on the same
+network can still reach them. In Kubernetes that's usually every pod in the
+cluster. If someone you don't trust could reach them, also replace your
+provider keys.
+
+From v0.16.1, Lasso opens those ports only when `RELEASE_COOKIE` is set.
+Without it, `lasso reload`, `rpc`, `remote`, `stop` and `pid` report that they
+need it, so check any health check or shutdown hook that calls them.
+
+#### Changes to check for each release
+
+Upgrading from v0.15.1 to v0.16.1 needs no storage changes. v0.16.1 includes
+everything planned for v0.16.0, which has no release of its own. After you set
+the cookie, check these changes:
+
+- **Bundled `public` profile:** `ethereum_llamarpc`, `robinhood_globalstake`,
+  `arbitrum_tenderly`, `base_bloxroute`, `robinhood_bloxroute` and
+  `world_quicknode` are gone, and `arbitrum_pocket` is new. A data volume that
+  already holds profiles keeps its own `public.yml` (step 4 above), so merge
+  the changes from the release's
+  [public profile](https://github.com/jaxernst/lasso-rpc/blob/v0.16.1/config/profiles/public.yml).
+- **Log ranges with that profile:** Arbitrum serves recent `eth_getLogs` ranges
+  of up to 3,000 blocks, Optimism up to 9,000, Unichain up to 18,000 and Base up
+  to 50,000. World Chain serves 98, and no longer serves
+  `eth_getBlockReceipts`. Add your own provider if you need more.
+- **Base in your own profiles:** change `block_time_ms: 2000` to `200` for Base
+  and Base Sepolia, which now make a block every 200 ms.
+- **Optimism in your own profiles:** if you use the `optimism_sentio` or
+  `optimism_tenderly` endpoint, copy its `history_from` from the release's
+  public profile.
+- **Base traffic:** Lasso now keeps a new-blocks feed open on Base, about 0.8 GB
+  a day for each running node. To turn it off, set `subscribe_new_heads: false`
+  on `base_publicnode`; Base then refuses `newHeads` subscriptions.
+- **Private certificate authorities:** Lasso now checks upstream certificates
+  against the operating system's certificate store. If you set `cacerts_path`
+  and that store is empty or unreadable, Lasso refuses to start.
 
 Upgrading from v0.15.0 to v0.15.1 needs no code, storage or configuration
 changes; the container upgrades with the new image alone. v0.15.1 changes only

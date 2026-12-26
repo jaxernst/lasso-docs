@@ -27,7 +27,7 @@ For each release/container instance, set:
 |----------|---------|---------|
 | `RELEASE_DISTRIBUTION` | `name` | Enable long node names |
 | `RELEASE_NODE` | `lasso@10.0.0.11` | This node's name, using its reachable private IP |
-| `RELEASE_COOKIE` | Shared secret | Same private value on every node |
+| `RELEASE_COOKIE` | Shared secret | Same private value on every node. From v0.16.1, a node without it ignores the other settings here and runs alone |
 | `CLUSTER_DNS_QUERY` | `lasso.internal` | DNS A record containing all node IPs |
 | `CLUSTER_NODE_BASENAME` | `lasso` | Must match the name before `@` |
 | `LASSO_NODE_ID` | `us-east-1` | Unique observability identity |
