@@ -168,7 +168,8 @@ notifications have no response item.
   `custom`), `x-lasso-cu`, `x-lasso-usd` (this request's charge),
   `x-lasso-balance-usd` and standard `RateLimit` headers.
 - `x-lasso-fallback` appears when a request was served somewhere other than
-  the profile it named: `payment`, `free` or `profile`.
+  the profile it named: `payment` or `free`. A Custom profile URL is only
+  ever served by that profile's own providers.
 - `x-lasso-fallback-profile` names the profile that answered when routing left
   the named profile, for example Public answering a Premium request during an
   outage; on a batch it lists every such profile, comma-separated. It appears with or without
@@ -380,9 +381,9 @@ accounts went live no longer work; request a new one.
   Save it, wait `Retry-After`, then call RPC with it. Keep any valid grace secret
   until `previous_valid_until` (up to 86,400 seconds) and retry RPC with the
   replacement, **not rotation**. Deploy the new secret within the overlap.
-  Rotation keeps `allowed_profiles`, and URLs that name a deleted Custom
-  profile keep their fallback. Rotation does not authorize Premium directly.
-  If no usable allowed selector exists, `unknown_profile` leaves the secret,
+  Rotation keeps `allowed_profiles` and does not authorize Premium directly.
+  If no allowed profile has a URL that serves (for example only deleted
+  Custom profiles), `unknown_profile` leaves the secret,
   overlap and scope unchanged. Update `allowed_profiles` before rotating.
   Omitting `grace_seconds` gives 3,600 seconds (1 hour); sending 0 stops the old secret at once.
 
@@ -492,8 +493,9 @@ chain checks and work other profiles ask of a shared provider continue.
    order the pool by their own strategy. Check it before saving: while `restricted` is
    false, every provider in `pool` can receive those requests.
 2. Holding a profile needs Custom access. An account that has never had Custom
-   access gets seven free days, with no payment, when it saves its first profile;
-   the `PUT` and `GET` responses' `trial_ends_at` says when they end, and in their
+   access gets seven free days for one profile, with no payment, when it saves that
+   profile. A second one answers 409 `profile_limit` until the account pays for Custom.
+   The `PUT` and `GET` responses' `trial_ends_at` says when the days end, and in their
    last 48 hours RPC responses carry `x-lasso-custom-access-ends` with the same
    time. After that,
    requests to the profile return 402 `custom_access_expired`, whose `next_action`
@@ -575,9 +577,10 @@ block-number reads only. When a chain holds a setting Core can't read, the expor
 422 `invalid_config` with its path in `details`: change or remove that setting, or keep the
 profile in Lasso Cloud. A `history_from` exports when every history resource has one age (a
 shallower `state` age is allowed), every age-limited provider of a chain uses the same age,
-and no depth is a `{block: N}`. `DELETE` removes it; URLs naming it then serve as `premium`. When Custom
-access lapses, the profile is kept and its URLs return 402
-`custom_access_expired` until access is renewed.
+and no depth is a `{block: N}`. `DELETE` removes it; URLs naming it then return 404 `unknown_profile` and
+reach no provider. When Custom access lapses, the profile is kept and its URLs
+return 402 `custom_access_expired` until access is renewed. A Stripe
+subscription that is past due still has access while Stripe retries payment.
 
 ## Streams: ordered contract events
 
@@ -961,7 +964,8 @@ account's keys. One managed bucket holds premium and public traffic: 100 RPS
 with bursts to 200 while the account has premium access, or 30 RPS with bursts
 to 60 while payment fallback or free access serves it. Public traffic also
 draws on a public bucket (30 RPS, bursts to 60), and each Custom profile has
-its own (1,000 RPS; email support@lasso.sh for higher). `RateLimit-Policy`
+its own, `rate_limits.custom_rps` on the account (normally 1,000 RPS; email
+support@lasso.sh for higher). `RateLimit-Policy`
 names the bucket that bound the request.
 
 ## Troubleshooting

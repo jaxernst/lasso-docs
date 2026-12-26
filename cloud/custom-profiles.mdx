@@ -99,9 +99,13 @@ The dry run also returns `route_preview`: for each route and for `other`
 requests, which providers can receive them and who is excluded. Providers in
 `listed` go first, in that order, on every strategy; the `pool` follows in
 the order shown when the RPC URL uses `pool_order_path` in place of
-`{chain}`, and otherwise orders by its own strategy. Check it before saving:
-while `restricted` is false, every provider in `pool` can receive those
-requests.
+`{chain}`. On any other URL, that URL's strategy orders the pool. Check the
+preview before saving: while `restricted` is false, every provider in `pool`
+can receive those requests.
+
+Lasso still runs chain checks on a reserved provider, and polls its head when
+an `eth_blockNumber` route names it. If the provider bills per request, set
+`heads: off` to stop the polls.
 
 Editing rules:
 
