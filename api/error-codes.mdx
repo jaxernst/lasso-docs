@@ -37,9 +37,8 @@ protect incoming Core traffic at your [deployment boundary](/api/authentication)
 The released controller rejects `eth_subscribe` and `eth_unsubscribe` over HTTP
 with `-32601` and a WebSocket route hint. Connect through
 [WebSocket endpoints](/api/websocket-endpoints) for subscriptions.
-Core can forward provider-local HTTP filter methods when capability policy
-permits, with one dispatch and no cross-request affinity. Cloud rejects its
-[documented filter lifecycle](/cloud/rpc-behavior#http-filters) locally.
+Core and Cloud also reject [HTTP filter methods](/cloud/rpc-behavior#http-filters)
+such as `eth_newFilter` with `-32601`, before any provider is asked.
 
 ## Core routing exhaustion
 
@@ -240,9 +239,8 @@ up to three upstreams in turn, limited to a chain's
 [`sends` route](/configuration/profiles#routes-and-reserved-providers) when it
 declares one. A lost
 response may follow acceptance. Reconcile its hash before deciding whether to
-rebroadcast. Stateful filters and unknown methods have different
-limits. See the [method-safety contract](/api/supported-methods) before adding
-application retries.
+rebroadcast. Unknown methods have different limits. See the
+[method-safety contract](/api/supported-methods) before adding application retries.
 
 ## WebSocket closure
 

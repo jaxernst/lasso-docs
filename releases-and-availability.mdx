@@ -37,7 +37,7 @@ reach those ports and
 | Signed transactions | The same bytes to up to three upstreams in turn, or to a chain's declared [`sends` route](/guides/private-sends); sender faults stop at the first | The same bytes to up to three providers in turn; sender faults stop at the first ([details](/cloud/rpc-behavior#transactions)) |
 | WebSocket `newHeads` and `logs` | Shared upstream streams with bounded failover and backfill | The same, on every account |
 | Historical state and logs | Declared capabilities plus learned depth and log-range limits that reorder providers ([learning](/concepts/provider-learning)) | Steered toward providers known to serve that history |
-| HTTP filters | Forwarded to one provider, without failover | Rejected with `-32601`; use `eth_getLogs` or subscriptions |
+| HTTP filters | Rejected with `-32601`; use `eth_getLogs` or subscriptions | The same |
 | Block regression protection | Opt-in per profile, with optional fleet coordination | On or off per Custom profile chain |
 | Client authentication and quotas | Bring your own, at your network or reverse proxy | Keys, rate limits, balances and usage |
 | Funding | Not applicable | USDC top-ups over x402 or MPP, and Custom access by the day |
