@@ -46,7 +46,7 @@ Set all three to `off` to keep v0.6.0 ordering. See
 | `CLUSTER_NODE_BASENAME` | For clustering | Erlang distribution node basename |
 | `RELEASE_DISTRIBUTION` | For clustering | Set to `name` for long node names |
 | `RELEASE_NODE` | For clustering | `<basename>@<reachable-private-IP>` |
-| `RELEASE_COOKIE` | Release/container | Private distribution secret; identical across cluster members |
+| `RELEASE_COOKIE` | For clustering and operator commands | Private distribution secret; identical across cluster members. Generate it with `openssl rand -hex 32`. From v0.16.1, a node without it runs alone and `lasso reload` needs it |
 | `LASSO_EXPECTED_CLUSTER_NODES` | No | Positive integer fleet size; health and dashboard coverage count missing nodes against it |
 
 ### Provider Keys
