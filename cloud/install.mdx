@@ -44,20 +44,28 @@ import { JsonRpcProvider, WebSocketProvider } from "ethers";
 const provider = new JsonRpcProvider(
   `${process.env.LASSO_RPC_URL}/balanced-fast/base`,
   8453,
-  { staticNetwork: true, polling: true, batchMaxCount: 40 },
+  { staticNetwork: true, batchMaxCount: 40 },
 );
 
 const subscriber = new WebSocketProvider(`${process.env.LASSO_WS_URL}/base`, 8453);
 ```
 
-`polling: true` makes `provider.on(...)` poll with `eth_getLogs` instead of
-HTTP filters, which Lasso doesn't serve. Lasso takes up to 50 calls in one batch
-and ethers sends up to 100, so `batchMaxCount` keeps each batch small enough.
+Lasso takes up to 50 calls in one batch and ethers sends up to 100, so
+`batchMaxCount` keeps each batch small enough.
 
-**For events, use the WebSocket provider.** On fast chains such as Base and
-Arbitrum, polling can deliver the same event more than once. On any chain, one
-failed search can stop a Node app, because ethers doesn't catch it. If your app
-must use HTTP, read the logs in a loop of your own:
+**For events, use the WebSocket provider.** Over HTTP, `provider.on(filter)` and
+`contract.on(...)` get no events, because ethers asks for a filter with
+`eth_newFilter` and Lasso doesn't serve HTTP filters. Don't work around it with
+`polling: true` on fast chains: on Base, each listener makes about 285
+`eth_getLogs` calls a minute, all of them charged, and gets the same event many
+times. On any chain, one failed search can stop a Node app, because ethers
+doesn't catch it.
+
+ethers v5 doesn't ask for filters, but over HTTP it misses events on fast chains:
+every 4 seconds it reads at most the last 10 blocks, and Base makes about 20 in
+that time.
+
+If your app must use HTTP, read the logs in a loop of your own:
 
 ```ts
 let next = await provider.getBlockNumber();
