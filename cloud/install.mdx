@@ -44,15 +44,20 @@ import { JsonRpcProvider, WebSocketProvider } from "ethers";
 const provider = new JsonRpcProvider(
   `${process.env.LASSO_RPC_URL}/balanced-fast/base`,
   8453,
-  { staticNetwork: true, polling: true },
+  { staticNetwork: true, polling: true, batchMaxCount: 40 },
 );
 
 const subscriber = new WebSocketProvider(`${process.env.LASSO_WS_URL}/base`, 8453);
 ```
 
 `polling: true` makes `provider.on(...)` poll with `eth_getLogs` instead of
-HTTP filters, which Lasso doesn't serve. For push delivery, use the WebSocket
-provider.
+HTTP filters, which Lasso doesn't serve. ethers checks for new blocks every 4
+seconds. On faster chains such as Base and Arbitrum it can deliver the same
+event more than once, so use the WebSocket provider for events there. Over HTTP,
+skip repeats by `log.blockHash` and `log.index`.
+
+Lasso takes up to 50 calls in one batch and ethers sends up to 100, so
+`batchMaxCount` keeps each batch small enough.
 
 ## Foundry, Hardhat and indexers
 

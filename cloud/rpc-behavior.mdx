@@ -165,8 +165,8 @@ Lasso rejects `eth_newFilter`, `eth_newBlockFilter`,
 `eth_newPendingTransactionFilter`, `eth_getFilterChanges`, `eth_getFilterLogs`
 and `eth_uninstallFilter` with `-32601`. Filter IDs live on one provider and
 can't follow a request to another. Use `eth_getLogs` for scans and WebSocket
-subscriptions for real-time delivery. Self-hosted RPC Core forwards these
-methods without failover; see [supported methods](/api/supported-methods).
+subscriptions for real-time delivery. Self-hosted RPC Core rejects these methods
+the same way.
 
 ## WebSocket subscriptions
 
