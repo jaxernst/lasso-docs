@@ -55,7 +55,9 @@ The strategy goes in the URL, so one app can use several. See
 | Exhausts its quota | Skips that credential until revalidation succeeds or about 30 minutes pass. When every provider's quota is spent, a routing fallback serves the request on another profile or you get the [exhaustion error](/cloud/reference/error-handling#when-no-provider-can-serve-the-request) |
 
 When a WebSocket provider disconnects, Lasso moves live `newHeads` and `logs`
-subscriptions to another provider and backfills missed blocks.
+subscriptions to another provider and backfills missed blocks. When it can't fill
+the gap, which is more likely on very fast chains, it closes the connection
+instead, so your app can reconnect and read what it missed.
 
 ## Check that it worked
 
