@@ -54,8 +54,8 @@ The strategy goes in the URL, so one app can use several. See
 | Refuses a method, history depth or `eth_getLogs` span | Tries the next provider and [learns the limit](/concepts/provider-learning), moving it behind alternatives for matching requests |
 | Exhausts its quota | Skips that credential until revalidation succeeds or about 30 minutes pass. When every provider's quota is spent, a routing fallback serves the request on another profile or you get the [exhaustion error](/cloud/reference/error-handling#when-no-provider-can-serve-the-request) |
 
-Lasso also moves live WebSocket `newHeads` and `logs` subscriptions to another
-provider and backfills missed blocks.
+When a WebSocket provider disconnects, Lasso moves live `newHeads` and `logs`
+subscriptions to another provider and backfills missed blocks.
 
 ## Check that it worked
 
