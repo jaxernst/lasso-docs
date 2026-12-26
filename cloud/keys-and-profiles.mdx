@@ -33,7 +33,7 @@ const trades = `${base}/profile/prod-base/fastest/base`;      // your own provid
 | `https://lasso.sh/rpc/k/<key>` | HTTP, key in the path (`rpc_url_template`) |
 | `wss://lasso.sh/ws/rpc/k/<key>` | WebSocket, key in the path (`ws_url_template`) |
 | `https://lasso.sh/rpc` | HTTP, key in `Authorization: Bearer <key>` or `x-lasso-api-key` |
-| `wss://lasso.sh/ws/rpc` | WebSocket, key in `Authorization: Bearer <key>` or `x-lasso-api-key` |
+| `wss://lasso.sh/ws/rpc` | WebSocket, key in `x-lasso-api-key` or `?key=<key>` |
 
 - `<chain>` is a chain name or decimal chain ID from
   [chains and prices](/cloud/reference/chains-and-prices).
