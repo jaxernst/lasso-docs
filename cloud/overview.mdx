@@ -50,7 +50,7 @@ choices:
 | Latency matters: trading, wallets, bots | `fastest` and `balanced-fast` routing, measured in the region serving you |
 | Backends and indexers exhaust one provider's quota | Load spread across providers with `load-balanced` |
 | You already pay for provider accounts or run your own nodes | A Custom profile routes over them with the key you already have |
-| Subscriptions must survive a provider outage | WebSocket failover that backfills missed blocks |
+| Subscriptions must carry on when a provider disconnects | [Subscription failover and backfill](/advanced/websocket-subscriptions): Lasso moves them to another provider and backfills missed blocks |
 | An agent is setting up your infrastructure | One-request provisioning, pay-as-you-go in USDC, and a handoff to your team |
 
 ## What your app keeps
