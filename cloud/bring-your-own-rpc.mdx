@@ -115,7 +115,7 @@ the incoming one is renamed and the app's URL keeps reaching it.
 | Responsive current reads | Two or more providers | `fastest` or `balanced-fast` |
 | Latest block never goes backwards | `block_protection: true` | Any |
 | Several values from one block | Nothing; use [read at one block](/advanced/read-at-one-block) | Any |
-| Subscriptions survive a provider outage | `ws_url` on at least two providers | Any |
+| [Subscription failover and backfill](/advanced/websocket-subscriptions) when a provider disconnects | `ws_url` on at least two providers | Any |
 | Preferred primary with a backup | Primary first in the list | `priority` |
 
 ## Limits
