@@ -83,6 +83,8 @@ It costs one `eth_blockNumber` per URL every [polling interval](https://github.c
 
 For errors, 429s, resets and rate-limit errors inside an HTTP 200, the default already does the cheap, correct thing: it moves on at once, for one extra call. When all is well it sends one request per read, which nothing here beats. If a few blocks of delay are harmless to you and an occasional 10 second wait is fine, keep it.
 
+**Getting 429s while your app is idle?** Count `eth_getFilterChanges` calls for a minute. If several `watchEvent` calls poll for the same event with the same filters on different contracts, try passing the addresses together in one `address` array. In a local Node test with viem 2.58.15, Base settings and a simulated endpoint, 12 separate watchers made 456 polls in 20 seconds. One watcher covering the same addresses made 38. Count again and check that you still receive the events you expect.
+
 For each fault one by one, and for ethers, see [what the fallback does in viem and ethers](/guides/viem-ethers-fallback).
 
 ## What a router adds
