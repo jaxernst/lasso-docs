@@ -34,25 +34,26 @@ keeps refusing a method, history or span is moved behind alternatives for
 matching requests, keeping the last route. A plan refusal takes the affected
 credential out of rotation until revalidation succeeds. A spent quota takes it
 out until revalidation succeeds or about 30 minutes pass, with no last route
-kept: when every provider's quota is spent, a routing fallback serves the
-request on another profile or you get the error below.
+kept. A Custom request stays within its profile. If every provider in that
+profile is out of quota, a read that needs a provider returns an error. On
+`premium`, an eligible read can try `public`, which may also fail.
 
 ## When no provider can serve the request
 
-Lasso tries a bounded number of providers. If every one fails, you get one Lasso
-error instead of whichever provider happened to answer last:
+Lasso tries a bounded number of providers. If every attempt fails because the
+provider is out of quota, a Custom read can return a provider's error message.
+When Lasso summarizes the failures itself, these rules apply:
 
-- When every provider rejected an `eth_getLogs` range, or every configured
-  provider's declared range limit already excludes the request, `data.code`
-  is `log_range_limit` and `next_action` says to reduce the block range. When
-  no smaller range would fit, `data.action` is `narrow_filter` and
-  `next_action` says to narrow the address or topics filter.
+- For `eth_getLogs`, `data.code` can be `log_range_limit` if a provider rejects
+  the range or configured limits rule it out. `next_action` then says to reduce
+  the block range. When no smaller range would fit, `data.action` is
+  `narrow_filter` and `next_action` says to narrow the address or topics filter.
 - When every provider refused an address-less `eth_getLogs` filter, `data.code`
   is `log_filter_refused` and `next_action` says to add an address filter. A mix
   of that refusal with other failures does not use this code.
-- Otherwise `data.code` is `provider_error`, and the message says how many
-  providers Lasso tried and the reason they shared.
-- It never includes provider names or a provider's raw message.
+- Otherwise, `data.code` gives the kind of failure. If Lasso tried providers, the
+  message can say how many and summarize why they failed.
+- That summary never includes provider names or a provider's raw message.
 
 Every code and its fix is listed in [response signals and errors](/cloud/reference/signals-and-errors).
 

@@ -93,9 +93,9 @@ and [metric contract](https://github.com/jaxernst/lasso-rpc/blob/v0.16.1/docs/PR
 Cloud restores its learned knowledge after restarts. Since October 29, 2026,
 plan refusals take the affected credential out of rotation until revalidation
 succeeds, keeping the last route. A spent quota takes it out until revalidation
-succeeds or about 30 minutes pass, with no last route kept: when every
-provider's quota is spent, a routing fallback serves the request on another
-profile or Lasso returns its exhaustion error.
+succeeds or about 30 minutes pass, with no last route kept. A Custom request
+stays within its profile. If every provider in that profile is out of quota, a
+read that needs a provider returns an error.
 
 - **See it.** Inspect each provider's knowledge and source in the profile; see
   [Custom profiles](/cloud/custom-profiles#lasso-learns-your-providers).
