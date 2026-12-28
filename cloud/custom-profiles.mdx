@@ -278,8 +278,10 @@ as a boolean. Learned historical depth, method refusals, `eth_getLogs` span
 limits, quota exhaustion and chain-plan refusal are `on` by default. Matching
 method, depth and span limits move a provider behind alternatives. Quota
 exhaustion and chain-plan refusal (`capability_refusal`) instead report
-`effect: "excluded"` while they skip the affected credential until revalidation
-succeeds. Both behaviors keep one last route when every candidate is excluded.
+`effect: "excluded"` while they skip the affected credential. A chain-plan
+refusal leaves the route available as a last resort until revalidation succeeds.
+A spent quota takes the credential out of rotation even if it's the only one,
+until revalidation succeeds or about 30 minutes pass.
 Declare `limits` only for what you know better than Lasso; declared limits
 outrank learned ones. [How Lasso learns your providers](/concepts/provider-learning)
 explains how learning works and stays correct.
