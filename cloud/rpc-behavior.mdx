@@ -61,7 +61,8 @@ error at once, without sending the query to a provider. The newest 128 blocks
 are never split, so the part of them you request must fit one provider's limit.
 A deadline that ends with no range advice returns retryable `-32007`. Running
 out of send attempts with no range advice returns that same `-32602` with no
-`data.max_block_range`, unless a route timed out or failed, which returns retryable `-32007` instead.
+`data.max_block_range`, unless a route timed out or failed, which returns
+retryable `-32007` instead.
 Provider rate pressure returns retryable `-32005`. Retry a `-32007` or
 `-32005` unchanged.
 A range wider than 100,000 blocks goes whole to one provider. A Custom profile
