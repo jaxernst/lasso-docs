@@ -42,7 +42,7 @@ curl -sS "$LASSO_RPC_URL/fastest/base?include_meta=body" \
 |---|---|---|
 | `load-balanced` | Shares requests evenly across healthy providers, with fewer for one that fails clearly more often than the others. A provider counts once even when it serves both HTTP and WebSocket | Backends, indexers, quota spreading |
 | `balanced-fast` (the default) | Random order weighted toward providers with lower recent latency | User-facing reads |
-| `fastest` | Nearly always starts with the provider that has the lowest recent latency for this kind of request | Trading and latency-critical paths |
+| `fastest` | Random order weighted heavily toward providers with the lowest recent latency for this kind of request | Trading and latency-critical paths |
 | `priority` | Tries providers in your Custom profile's configured order; use it on Custom profiles | A preferred primary with backups |
 
 A URL without a strategy uses `balanced-fast` on Premium and Custom, and
