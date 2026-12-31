@@ -34,13 +34,14 @@ reopens the circuit and repeats the cycle.
 ## Connection failures
 
 When an HTTP endpoint refuses connections, three failed connection attempts
-open its circuit, on the same cooldown as every other failure class. While the
-circuit is half-open with its trial free, the endpoint keeps its usual place
-in the strategy's order, so ordinary traffic tests it even when background
-observations are off. A half-open trial that connects and then times out
+open its circuit, on the same cooldown as every other failure class. In RPC
+Core, while the circuit is half-open with its trial free, the endpoint keeps
+its usual place in the strategy's order, so ordinary traffic tests it even when
+background observations are off. A half-open trial that connects and then times out
 (showing the endpoint accepts connections but not that it answers) gives up
 that priority; the route then ranks behind closed peers like any other
-half-open route until a success closes the circuit. Subscription replay works
+half-open route until a success closes the circuit. On Lasso Cloud, every
+half-open endpoint ranks behind healthy ones. Subscription replay works
 normally while an endpoint is recovering.
 
 Chain-identity probes record identity and health; routed requests and head

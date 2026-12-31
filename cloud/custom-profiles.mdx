@@ -36,8 +36,9 @@ curl -sS "https://lasso.sh/rpc/k/<key>/profile/prod-base/fastest/base" \
 ## The document
 
 The profile is one JSON document: the whole desired state. The dashboard edits
-the same document, so a profile an agent builds looks and behaves the same for
-everyone on the account. The minimum is a chain with a provider list; every
+the same profile, so one an agent builds behaves the same for everyone on the
+account. Set `request_budget`, `routes`, `role` and `log_ranges` through the
+API. The minimum is a chain with a provider list; every
 other field is optional:
 
 | Field | Level | Use it when |
@@ -64,8 +65,10 @@ workload recipes are in the
 `limits.history_from` is the oldest block a provider serves: `genesis`,
 `{"block": N}` (from block N on) or `{"age": N}` (the newest N blocks). One
 value covers every resource; a map sets `state`, `logs`, `blocks`, `trace` and
-`debug` separately, and an omitted resource is learned. Lasso never sends an
-older request to that provider. `request_budget.requests_per_second` takes a
+`debug` separately, and an omitted resource is learned. Lasso doesn't
+send that provider a read of an older numbered block. An `age` applies once
+Lasso knows the chain's latest block. Lookups by transaction hash alone, such as
+`eth_getTransactionReceipt`, can still go to it. `request_budget.requests_per_second` takes a
 number from one request a day (`0.0000116`) to 1,000,000, such as `5` or
 `0.0833`; `burst` defaults to it rounded up. Each Lasso node enforces it.
 
@@ -103,8 +106,9 @@ the order shown when the RPC URL uses `pool_order_path` in place of
 preview before saving: while `restricted` is false, every provider in `pool`
 can receive those requests.
 
-Lasso still runs chain checks on a reserved provider, and polls its head when
-an `eth_blockNumber` route names it. If the provider bills per request, set
+Lasso checks a reserved provider's chain ID when you add or change it, without
+the periodic checks other providers get. It polls the provider's head when an
+`eth_blockNumber` route names it. If the provider bills per request, set
 `heads: off` to stop the polls.
 
 Editing rules:
@@ -289,8 +293,9 @@ explains how learning works and stays correct.
 Lasso doesn't learn how many requests a second a provider allows. When a provider
 answers 429, Lasso moves it behind the others until its cooldown ends. To stay
 under a limit you know, set the provider's `request_budget` in the profile
-document. It covers every request Lasso sends that provider, health checks
-included.
+document. It counts your app's requests, failover attempts, block height polls
+and periodic chain ID checks. `eth_subscribe` calls don't count, and neither do
+the checks Lasso runs when you save a provider or start a check yourself.
 
 `request_budget` is split evenly across Lasso's four servers, one each in the US
 East, US West, London and Singapore. Your app normally reaches the nearest one,
@@ -334,7 +339,7 @@ instead; it works without protection.
 | User-facing reads | Two or more providers; `block_protection: true` | `balanced-fast` |
 | Latency-critical trading | Fast providers first; `block_protection: true` | `fastest` |
 | Indexer or backfill | Include an archive-capable provider | `load-balanced` |
-| Transaction submission | Preferred broadcast provider first | `priority` |
+| Transaction submission | Relay with `role: reserved`; `routes: {"sends": {"only": ["<relay>"]}}` | Any |
 | Subscriptions | `ws_url` on at least two providers | Any |
 
 ## Other operations

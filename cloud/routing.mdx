@@ -19,9 +19,11 @@ curl -sS "$LASSO_RPC_URL/fastest/base?include_meta=body" \
 ## How a provider is chosen
 
 1. **Find candidates.** Providers in the profile that serve the chain and
-   transport. Known method gaps, history limits and range limits move a
-   provider that can't serve the request to the back; Lasso never drops the
-   last route.
+   transport. Method gaps, history limits and range limits that Lasso learns
+   move a provider to the back, where it stays a last resort. A `history_from`
+   limit you declare, or a spent quota, skips the provider even when it's the
+   only one. With `log_ranges: single`, so does a range wider than a `logs_span`
+   you declare.
 2. **Order by health.** Providers with an open
    [circuit](/concepts/circuit-breakers) are skipped. Healthy providers come
    before rate-limited or recovering ones, and providers behind the requested
