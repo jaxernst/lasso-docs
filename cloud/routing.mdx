@@ -40,9 +40,9 @@ curl -sS "$LASSO_RPC_URL/fastest/base?include_meta=body" \
 
 | Strategy | What it does | Use it for |
 |---|---|---|
-| `load-balanced` | Spreads requests in random order across healthy providers, counting a provider once even when it serves both HTTP and WebSocket | Backends, indexers, quota spreading |
+| `load-balanced` | Shares requests evenly across healthy providers, with fewer for one that fails clearly more often than the others. A provider counts once even when it serves both HTTP and WebSocket | Backends, indexers, quota spreading |
 | `balanced-fast` (the default) | Random order weighted toward providers with lower recent latency | User-facing reads |
-| `fastest` | Tries the provider with the lowest recent latency for this kind of request first | Trading and latency-critical paths |
+| `fastest` | Random order weighted heavily toward providers with the lowest recent latency for this kind of request | Trading and latency-critical paths |
 | `priority` | Tries providers in your Custom profile's configured order; use it on Custom profiles | A preferred primary with backups |
 
 A URL without a strategy uses `balanced-fast` on Premium and Custom, and
@@ -93,8 +93,8 @@ during the outage take effect once the node can read them.
 
 ## Limits
 
-- `load-balanced` spreads load across healthy providers, not evenly: if only
-  one is healthy, it takes nearly every first attempt.
+- If only one provider is healthy, `load-balanced` sends it nearly every first
+  attempt.
 - `fastest` can concentrate traffic on one provider for one kind of request.
 - A provider without recent measurements isn't assumed fast or slow; it's
   tried after measured ones.
