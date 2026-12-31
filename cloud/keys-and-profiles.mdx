@@ -81,7 +81,7 @@ safe to expose: it serves your providers to whoever holds it.
 | A profile outside a scoped key's allowed set | 403 `forbidden`, naming the allowed profiles |
 | A slug the account has never had | 404 `unknown_profile`, listing the account's profiles |
 | A Custom profile that was deleted | 404 `unknown_profile` |
-| A Custom profile whose Custom access lapsed | 402 `custom_access_expired`, with a `next_action` that says how to buy Custom |
+| A Custom profile whose Custom access lapsed | 402 `custom_access_expired`, with a `next_action` that says how to restore access |
 | A Custom profile whose Stripe subscription is past due | That profile, on your own providers, while Stripe retries the payment |
 
 A Custom profile's URL is only ever served by that profile's own providers.
