@@ -63,9 +63,11 @@ Add `?include_meta=body` for a top-level `lasso_meta` object, or
 | `classified_by` | What decided that class: `registry`, `signed_bytes` or `default` |
 
 Read serving access and fallback from the `x-lasso-access` and
-`x-lasso-fallback` headers. Managed providers appear under public aliases;
-Custom profiles show your provider names. The routing engine's full field list, including block
-protection fields, is in [request metadata](/observability/request-metadata).
+`x-lasso-fallback` headers. Managed providers appear under public aliases.
+For a Custom provider, `selected_provider.id` is the `name` you set through the
+API, or the 12-character ID assigned when you add it in the dashboard. See
+[routing evidence](/cloud/observability) for examples and
+[request metadata](/observability/request-metadata) for RPC Core's fields.
 WebSocket callers add `"lasso_meta": "notify"` to a request for a follow-up
 `lasso_meta` notification.
 

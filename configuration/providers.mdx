@@ -75,10 +75,9 @@ budget and leave nothing for client requests. See
 [small request budgets](#small-request-budgets) to bring background work
 back.
 
-Every outbound JSON-RPC request to that upstream costs one: client requests,
-retries and fallbacks, WebSocket calls, and background head polls and
-chain-identity checks. In RPC Core, subscribe and unsubscribe frames cost one
-too. Pushed subscription
+In RPC Core, every request sent to that upstream for a client costs one,
+including retries and fallbacks. Background head polls, chain-identity checks,
+and subscribe and unsubscribe frames also cost one each. Pushed subscription
 notifications, WebSocket upgrades and ping frames cost nothing. Every profile
 that references the same upstream (same chain, endpoints and authentication)
 shares one budget, including `sharing_mode: isolated` references, and a

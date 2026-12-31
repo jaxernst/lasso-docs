@@ -65,10 +65,13 @@ workload recipes are in the
 `limits.history_from` is the oldest block a provider serves: `genesis`,
 `{"block": N}` (from block N on) or `{"age": N}` (the newest N blocks). One
 value covers every resource; a map sets `state`, `logs`, `blocks`, `trace` and
-`debug` separately, and an omitted resource is learned. Lasso doesn't
-send that provider a read of an older numbered block. An `age` applies once
-Lasso knows the chain's latest block. Lookups by transaction hash alone, such as
-`eth_getTransactionReceipt`, can still go to it. `request_budget.requests_per_second` takes a
+`debug` separately, and an omitted resource is learned. Lasso checks
+the oldest block a request asks for, including the start of a range. It uses the
+chain's latest block to compare a numbered block with an `age`; a span that ends
+at `latest`, as in `eth_feeHistory`, compares directly. A request that names a
+block by its hash, in a selector object or log filter, needs `genesis` for that
+resource. Lookups by transaction hash alone, such as `eth_getTransactionReceipt`,
+aren't limited by `history_from`. `request_budget.requests_per_second` takes a
 number from one request a day (`0.0000116`) to 1,000,000, such as `5` or
 `0.0833`; `burst` defaults to it rounded up. Each Lasso node enforces it.
 
@@ -106,10 +109,12 @@ the order shown when the RPC URL uses `pool_order_path` in place of
 preview before saving: while `restricted` is false, every provider in `pool`
 can receive those requests.
 
-Lasso checks a reserved provider's chain ID when you add or change it, without
-the periodic checks other providers get. It polls the provider's head when an
-`eth_blockNumber` route names it. If the provider bills per request, set
-`heads: off` to stop the polls.
+Lasso checks an enabled provider's chain ID when you add it or change its HTTP
+URL or authentication. A reserved provider gets no periodic chain ID checks of
+its own, though another profile that uses the same endpoint can still schedule
+them. When head tracking is on and an `eth_blockNumber` route names a reserved
+provider, Lasso polls it for the latest block. If the provider bills per request,
+set `heads: off` to stop the polls.
 
 Editing rules:
 
@@ -293,9 +298,11 @@ explains how learning works and stays correct.
 Lasso doesn't learn how many requests a second a provider allows. When a provider
 answers 429, Lasso moves it behind the others until its cooldown ends. To stay
 under a limit you know, set the provider's `request_budget` in the profile
-document. It counts your app's requests, failover attempts, block height polls
-and periodic chain ID checks. `eth_subscribe` calls don't count, and neither do
-the checks Lasso runs when you save a provider or start a check yourself.
+document. It counts the requests Lasso sends the provider for your app, including
+failover attempts, plus block height polls, periodic chain ID checks and
+rechecks of what the provider supports. Subscribe and unsubscribe calls to the
+provider don't count, and neither do the checks Lasso runs when you save a
+provider or start a check yourself.
 
 `request_budget` is split evenly across Lasso's four servers, one each in the US
 East, US West, London and Singapore. Your app normally reaches the nearest one,
