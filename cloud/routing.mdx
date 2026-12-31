@@ -25,7 +25,8 @@ curl -sS "$LASSO_RPC_URL/fastest/base?include_meta=body" \
    only one, if the request falls outside its declared `history_from`, if a
    numbered read needs state at or below a block where a probe confirmed the
    state was pruned, or if its quota is spent. With `log_ranges: single`,
-   it also skips a provider when the range is wider than its declared `logs_span`.
+   Lasso also skips a provider if the requested range exceeds its declared
+   `logs_span`.
 2. **Order by health.** Providers with an open
    [circuit](/concepts/circuit-breakers) are skipped. Healthy providers come
    before rate-limited or recovering ones, and providers behind the requested
