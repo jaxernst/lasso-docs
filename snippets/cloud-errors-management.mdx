@@ -5,6 +5,7 @@
 | `account_closed` | 401 | Create a new key with POST /api/v1/keys. |
 | `key_revoked` | 401 | Use the current key. |
 | `unauthorized` | 401 | Send a management token, or an RPC key for an allowed current read, as Authorization: Bearer. |
+| `insufficient_funds` | 402 | Nothing was charged. Fund the wallet with at least the purchase amount, then repeat the request; sign a fresh payment if this one has expired. |
 | `payment_invalid` | 402 | Repeat the request without payment for a fresh challenge, sign it, and send the same body with the signature. |
 | `payment_required` | 402 | Read the x402 challenge in the PAYMENT-REQUIRED header or the MPP challenge in WWW-Authenticate, sign one with an x402 or MPP client, and repeat this request with PAYMENT-SIGNATURE or Authorization: Payment. |
 | `custom_access_required` | 403 | Buy access with POST /api/v1/accounts/&#123;id&#125;/custom-access, where &#123;id&#125; is your account_id, or subscribe. |

@@ -74,6 +74,9 @@ Content-Type: application/json
 ## Limits
 
 - `grace_seconds` defaults to 3,600 (one hour) and is at most 86,400 (24 hours).
+- If every profile a key is allowed has been deleted, rotation returns
+  `unknown_profile` and the key stays as it was. Update its `allowed_profiles`
+  first.
 - Rotating a key doesn't rotate your management token. An agent rotates its
   own token with `POST /api/v1/agents/current/rotate`, and the old token stops
   at once.
