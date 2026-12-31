@@ -1,33 +1,36 @@
 ---
 title: Routing overhead benchmark
-description: Lasso's routing engine adds under 1.1 ms at p95 at 10,000 requests per second, measured across five isolated trials
+description: What Lasso's routing engine added to a request in an August 24, 2026 test at 10,000 requests per second, with p95 and p99 for each trial
 ---
 
 # Routing overhead benchmark
 
-Lasso measured how much latency its routing engine adds in front of an
-upstream: under 1.1 ms at p95, at 10,000 requests per second, across five
-isolated trials. Use this result to bound Lasso's own cost on a request path;
-your provider's latency and your network dominate the rest.
+On August 24, 2026, we measured how much latency Lasso's routing engine added
+in front of an upstream, at 10,000 requests per second, on development builds
+from that day. This page shows five of the 25 trials of 15 seconds. The other 20
+are in the [raw ledger](https://lasso.sh/benchmarks/lasso-routing-overhead-ledger-2026-08-24.tar.gz).
+To see what Lasso adds on your own path today,
+[trial it against your current endpoint](/cloud/routing#trial-it-against-your-current-endpoint).
 
-| Result | Value |
+| Result, August 24, 2026 | Value |
 |---|---|
-| Median added p95 across trials | 0.95 ms |
-| Added p95, all five trials | 0.70 to 1.08 ms |
-| Routed requests successful | 750,000 of 750,000 |
+| Added p95, the five trials below | 0.70 to 1.08 ms |
+| Routed p99, the five trials below | 8.82 to 68.22 ms, against 6.38 to 6.77 ms direct |
+| Added p95, all 25 trials | under 1.1 ms in 12, over 5 ms in 5, 108 ms at worst |
+| Failed routed requests, all 25 trials | none in 22; 49, 67 and 2,208 of 150,000 in the other 3 |
 
-The full report, raw results and harness revision are on
-[lasso.sh/benchmarks/routing-overhead.html](https://lasso.sh/benchmarks/routing-overhead.html).
+The [full report](https://lasso.sh/benchmarks/routing-overhead.html) has the
+harness revision.
 
 ## How it was measured
 
-| Trial | Direct p95 | Routed p95 | Added p95 |
-|---|---|---|---|
-| 1 | 5.69 ms | 6.64 ms | 0.95 ms |
-| 2 | 5.74 ms | 6.44 ms | 0.70 ms |
-| 3 | 5.61 ms | 6.69 ms | 1.08 ms |
-| 4 | 5.73 ms | 6.53 ms | 0.81 ms |
-| 5 | 5.73 ms | 6.70 ms | 0.97 ms |
+| Trial | Direct p95 | Routed p95 | Added p95 | Direct p99 | Routed p99 |
+|---|---|---|---|---|---|
+| 1 | 5.69 ms | 6.64 ms | 0.95 ms | 6.44 ms | 28.71 ms |
+| 2 | 5.74 ms | 6.44 ms | 0.70 ms | 6.43 ms | 8.82 ms |
+| 3 | 5.61 ms | 6.69 ms | 1.08 ms | 6.44 ms | 15.92 ms |
+| 4 | 5.73 ms | 6.53 ms | 0.81 ms | 6.38 ms | 22.99 ms |
+| 5 | 5.73 ms | 6.70 ms | 0.97 ms | 6.77 ms | 68.22 ms |
 
 - Each trial sent 150,000 `eth_getBalance` requests over HTTP in 15 seconds,
   at fixed arrivals of 10,000 per second, after a 5-second warmup, through the
@@ -37,8 +40,9 @@ The full report, raw results and harness revision are on
 - Lasso ran on four BEAM schedulers pinned to four CPUs in a fresh container
   per trial, on a Linux/arm64 Docker host. Load generators and upstreams had
   their own CPUs.
-- A separate 60-second instrumented run completed 600,000 of 600,000 requests
-  with 2.29 ms added p95.
+- Two separate 60-second instrumented runs each completed 600,000 of 600,000
+  requests, with 0.83 and 2.29 ms added p95 and a routed p99 of 18.13 and
+  48.95 ms, against 6.58 and 6.68 ms direct.
 
 ## Limits
 
