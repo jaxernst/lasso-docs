@@ -31,7 +31,7 @@ x-lasso-usd: 0.00001
 |---|---|---|---|---|
 | `premium` | Lasso's premium pool | All four | Charged per request | 100 RPS, bursts to 200 |
 | `public` | Lasso's public pool | `load-balanced` only | Uncharged | 30 RPS, bursts to 60 |
-| `custom` | Your Custom profile's providers | All four | Uncharged; your Custom subscription covers it | 1,000 RPS per profile, bursts to 2,000 |
+| `custom` | Your Custom profile's providers | All four | Uncharged; your Custom subscription covers it | Per profile: 100 RPS, bursts to 200 on Custom Starter; 1,000 RPS, bursts to 2,000 on Custom |
 
 Your URL names the profile, and your account's payment state decides how it is
 served:
@@ -91,7 +91,12 @@ act on.
 |---|---|---|
 | **Free access** | A monthly CU allowance served on public providers, uncharged | A person on the account sponsors it; each person sponsors up to three accounts |
 | **Pro** | A monthly CU allowance on premium providers; beyond it, requests draw on the balance | Subscribe in the dashboard |
-| **Custom** | Routing over your own providers on up to five Custom profiles, unmetered | Seven free days on an account's first saved profile; after that, subscribe in the dashboard, or buy days with a wallet, even before anyone signs up |
+| **Custom Starter** | Routing over your own providers on one Custom profile, unmetered | Subscribe in the dashboard |
+| **Custom** | Routing over your own providers on up to five Custom profiles, unmetered | Subscribe in the dashboard, or buy days with a wallet, even before anyone signs up |
+
+An account that has never had Custom gets seven free days when it saves its first
+Custom profile. They cover one profile at Custom's rate. Moving from Custom Starter
+to Custom keeps the same profile and URLs.
 
 Free access belongs to accounts a person has joined. Your first account is
 sponsored when you create or claim it, and you can sponsor two more. A
@@ -109,8 +114,9 @@ Limits apply per account, not per key:
 - `public` requests also draw on a **public bucket** inside it: 30 RPS with
   bursts to 60. Public traffic can never take more than 30 of your 100
   premium RPS.
-- Each Custom profile has its own bucket while it serves `custom`: 1,000 RPS
-  with bursts to 2,000. For a higher limit, email
+- Each Custom profile has its own bucket while it serves `custom`: 100 RPS with
+  bursts to 200 on Custom Starter, or 1,000 RPS with bursts to 2,000 on Custom.
+  For a higher limit, email
   [support@lasso.sh](mailto:support@lasso.sh).
 
 Every response carries the IETF `RateLimit-Policy` and `RateLimit` headers,

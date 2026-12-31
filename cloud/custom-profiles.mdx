@@ -286,6 +286,26 @@ Declare `limits` only for what you know better than Lasso; declared limits
 outrank learned ones. [How Lasso learns your providers](/concepts/provider-learning)
 explains how learning works and stays correct.
 
+Lasso doesn't learn how many requests a second a provider allows. When a provider
+answers 429, Lasso moves it behind the others until its cooldown ends. To stay
+under a limit you know, set the provider's `request_budget` in the profile
+document. It covers every request Lasso sends that provider, health checks
+included.
+
+`request_budget` is split evenly across Lasso's four servers, one each in the US
+East, US West, London and Singapore. Your app normally reaches the nearest one,
+which gets a quarter:
+
+| Your app runs in | For a plan that allows 25 requests a second, set |
+|---|---|
+| One region | `{"requests_per_second": 100, "burst": 20}` |
+| Two regions near different servers | `{"requests_per_second": 50, "burst": 10}` |
+| All four | `{"requests_per_second": 25, "burst": 5}` |
+
+The higher settings can go over your plan if your traffic reaches more servers
+than you planned for. Lasso then moves the provider back after a 429, as it does
+without a budget.
+
 While load-balanced routing moves a route back because its failure rate stays
 clearly above its peers', the dashboard's evidence panel shows a **Load
 share** row with the failure rate, the peer limit, its share and since when;
@@ -331,7 +351,10 @@ instead; it works without protection.
   that has never had Custom access gets seven free days on its first saved
   profile, and `trial_ends_at` on the profile says when they end; provisional accounts can also buy Custom access with a wallet. See
   [trial your own providers](/cloud/bring-your-own-rpc).
-- An account holds up to five Custom profiles.
+- One Custom profile can be active on Custom Starter or in the free days, and five on
+  Custom. Activating another returns `409 profile_limit`.
+- [Rate limits](/cloud/serving-access-and-pricing#rate-limits) apply to each Custom
+  profile and depend on the plan.
 - If Custom access lapses, the profile is kept and its URLs return HTTP 402
   `custom_access_expired` until you renew; its `next_action` says how to pay.
   Open WebSocket connections on it close with `custom_access_expired`, and
