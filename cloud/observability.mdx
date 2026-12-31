@@ -80,7 +80,8 @@ the fields.
 ## Limits
 
 - Managed providers appear under public aliases such as `premium_base_2`;
-  Custom profiles show your own provider names.
+  Custom profiles show each provider's ID: its `name` if you added it through
+  the API, or a 12-character ID if you added it in the dashboard.
 - `candidate_providers` lists the order considered, not the attempts. Use
   `selected_provider` and `retries`.
 - An HTTP batch's `x-lasso-meta` header describes one item. Use

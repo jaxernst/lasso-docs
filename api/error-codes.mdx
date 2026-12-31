@@ -120,8 +120,8 @@ Lasso sends nothing and returns `-32005` over HTTP 200:
 `retry_after_ms` is the time until the earliest provider's budget refills; no
 request reached an upstream. Wait that long and retry. When some attempts reached a provider
 and failed, the response follows the ordinary rules above, and a range refusal
-still returns the [range error](#large-eth_getlogs-queries). With
-`include_meta`, `budget_refusals` lists the providers Lasso skipped.
+still returns the [range error](#large-eth_getlogs-queries). In
+RPC Core, `include_meta` adds `budget_refusals`, the providers Lasso skipped.
 
 ## Large `eth_getLogs` queries
 
