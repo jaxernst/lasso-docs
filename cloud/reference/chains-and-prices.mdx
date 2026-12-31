@@ -27,8 +27,9 @@ Custom profiles can serve any EVM chain your providers serve.
 
 The USD price of one request on premium providers, by method and strategy.
 Requests served on public providers or Custom profiles have no request price.
-A batch is priced per item, and each WebSocket subscription notification is
-priced as an `eth_subscription` request.
+A batch is priced per item. Each WebSocket subscription notification weighs
+1 CU before the strategy factor, so read its price from the `eth_blockNumber`
+row.
 
 <Prices />
 

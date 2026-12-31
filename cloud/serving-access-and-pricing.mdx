@@ -68,7 +68,7 @@ Every method's weight and price is in
 [chains and prices](/cloud/reference/chains-and-prices). Every response states
 its size in `x-lasso-cu` and its charge in `x-lasso-usd`. A batch is priced
 per item, a WebSocket request costs the same as over HTTP, and each
-subscription notification is priced as an `eth_subscription` entry.
+subscription notification weighs 1 CU before the strategy factor.
 
 Lasso charges only successful results. Every final JSON-RPC error is free,
 including execution reverts and provider rate-limit errors after failover, and

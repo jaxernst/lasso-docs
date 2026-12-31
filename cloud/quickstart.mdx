@@ -117,8 +117,9 @@ with `/profile/public`. [Routing](/cloud/routing) explains each strategy and
 
 ## 5. Fund it
 
-The starting balance covers a few thousand `eth_blockNumber` calls. To add more, credit the
-account with USDC from the wallet your user approved:
+The starting balance covers about 4,000 `eth_blockNumber` calls or subscription events. To try a busy `logs` feed, use `/profile/public`, where subscriptions aren't charged.
+
+To add more, credit the account with USDC from the wallet your user approved:
 
 ```http
 POST https://lasso.sh/api/v1/accounts/{account_id}/credit
