@@ -93,8 +93,8 @@ during the outage take effect once the node can read them.
 
 ## Limits
 
-- `load-balanced` spreads load across healthy providers, not evenly: if only
-  one is healthy, it takes nearly every first attempt.
+- If only one provider is healthy, `load-balanced` sends it nearly every first
+  attempt.
 - `fastest` can concentrate traffic on one provider for one kind of request.
 - A provider without recent measurements isn't assumed fast or slow; it's
   tried after measured ones.
