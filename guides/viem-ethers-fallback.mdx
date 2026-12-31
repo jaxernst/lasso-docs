@@ -57,7 +57,7 @@ const client = createPublicClient({
 })
 ```
 
-Ranking only reorders: a lagging URL still serves when the others fail. Reads before the first round go to A, and before the second if the current URL answers more than 250 ms slower than A. Set `maxLag` for your chain: 2 blocks is 24 s on mainnet but 0.5 s on Arbitrum, where pings run every 0.5 s. viem's maintainer [declined `eth_blockNumber` as the default ping](https://github.com/wevm/viem/issues/2540#issuecomment-2252637677) because it would cost compute units on every call. `rank.ping` lets you supply your own. For reads that happen right at start-up, and for URLs on the wrong chain, see [our viem guide](https://docs.lasso.sh/guides/viem-fallback).
+Ranking only reorders: a lagging URL still serves when the others fail. Reads before the first round go to A, and before the second if the current URL answers more than 250 ms slower than A. Set `maxLag` for your chain: 2 blocks is 24 s on mainnet but 0.5 s on Arbitrum, where pings run every 0.5 s. viem's maintainer [declined `eth_blockNumber` as the default ping](https://github.com/wevm/viem/issues/2540#issuecomment-2252637677) because it would cost compute units on every call. `rank.ping` lets you supply your own. For reads that happen right at start-up, and for URLs on the wrong chain, see [our viem guide](https://lasso.sh/articles/viem-fallback).
 
 ## ethers v6
 
