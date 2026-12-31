@@ -54,8 +54,8 @@ set, or narrow the address or topics filter when `data.action` is
 `narrow_filter`. A deadline that ends with no range advice is retryable
 (`-32007`), as is a rate limit (`-32005`); retry those as sent. Running out
 of send attempts with no range advice returns that same non-retryable
-`-32602` instead, unless a route timed out or failed, which is retryable
-(`-32007`). A split range shares one 16 MiB response limit and one
+`-32602` instead, unless a route timed out or failed for a reason other than
+missing history or an unsupported chain, which is retryable (`-32007`). A split range shares one 16 MiB response limit and one
 30 second deadline ([RPC method behavior](/cloud/rpc-behavior#historical-state-and-logs)).
 Lasso learns each provider's span limit from these refusals
 and tries providers that accept a wider range first. On a Custom profile, the

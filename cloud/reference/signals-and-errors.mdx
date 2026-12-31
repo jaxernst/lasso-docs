@@ -107,7 +107,7 @@ HTTP 200 response. A provider-reported `eth_getLogs` range limit tries the
 remaining candidates with the unchanged query first; only once none of them
 serve it does Lasso return `-32602` with `data.reason: "log_range_too_large"`
 and `data.action: "reduce_block_range"`. Split the range and retry. If a
-provider that accepts the whole range is only briefly rate limited, the error
+provider known to accept the whole range is only briefly rate limited, the error
 can be retryable `-32005` instead: wait `error.data.retry_after_ms`, then send
 the same range.
 

@@ -61,8 +61,9 @@ error at once, without sending the query to a provider. The newest 128 blocks
 are never split, so the part of them you request must fit one provider's limit.
 A deadline that ends with no range advice returns retryable `-32007`. Running
 out of send attempts with no range advice returns that same `-32602` with no
-`data.max_block_range`, unless a route timed out or failed, which returns
-retryable `-32007` instead.
+`data.max_block_range`, unless a route timed out or failed for a reason other
+than missing history or an unsupported chain, which returns retryable `-32007`
+instead.
 Provider rate pressure returns retryable `-32005`. Retry a `-32007` or
 `-32005` unchanged.
 A range wider than 100,000 blocks goes whole to one provider. A Custom profile
@@ -77,13 +78,16 @@ Public sends each range whole to one provider. A provider's own limit differs
 by provider, so Lasso tries the same query on the remaining candidates first;
 it returns `-32602` with `data.reason: "log_range_too_large"` and
 `data.action: "reduce_block_range"` only once none of them can serve it. Split
-a returned range error into smaller `fromBlock`–`toBlock` spans in your app. When a provider that accepts
-the whole range is only briefly rate limited and no provider refused the
-result size, Lasso returns retryable `-32005` with `retry_after_ms` instead:
-wait, then send the same range. Lasso's own response-size cap applies
+a returned range error into smaller `fromBlock`–`toBlock` spans in your app. Lasso's own response-size cap applies
 to every provider alike and returns that `-32602` at once. A provider whose
 plan caps the range or result size is treated the same way. Qualify your
 exact queries with [indexer backfills](/cloud/indexer-backfills).
+
+A range sent whole can return retryable `-32005` with `retry_after_ms` instead
+of a range error. This happens when `fromBlock` and `toBlock` are both block
+numbers, a provider known to accept the whole range has just been rate limited
+for 10 seconds or less, and no provider refused the result size. Wait, then send
+the same range. If the retry returns `-32602`, split it.
 
 An address-less `eth_getLogs` filter, such as a topic-only scan, can hit a
 provider that refuses that shape outright. Lasso tries the query on the
@@ -103,10 +107,12 @@ accepts, not that its results are complete. On Public, keep splitting wide
 ranges in your client. If your application needs every log, reconcile against a
 second source.
 
-Lasso does check that returned logs fit your filter. An answer containing a
-log from another address, topic or block is refused, and Lasso tries the next
-provider. If every provider returns such logs, the request fails with `-32000`
-and `data.reason: "log_filter_mismatch"`, at no charge.
+Lasso checks returned logs against your filter's addresses, topics, block hash
+and numeric block bounds. A bound given as a tag, such as `latest`, or left out
+isn't checked. An answer with a log outside a checked value is refused, and
+Lasso tries the next provider. If every provider returns such logs, the request
+fails with retryable `-32000` and `data.reason: "log_filter_mismatch"`, at no
+charge.
 
 ## Trace and debug methods
 
