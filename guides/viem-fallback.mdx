@@ -89,7 +89,9 @@ For each fault one by one, and for ethers, see [what the fallback does in viem a
 
 ## What a router adds
 
-Everything above runs inside one client, so every new page load, Worker or process has to find the bad provider for itself. A router sits between your apps and your providers, checks the providers in the background, and shares what it learns with every client. We make an open-source one, [Lasso](https://github.com/jaxernst/lasso-rpc). In a local test of v0.15.0, once its checks had seen the first provider hang, a brand-new client's first read took about 50 ms; the same read took about 1.1 s with `best-first.mjs` and about 2 s with only the timeout. On request, it also names the provider behind each answer. Put a direct URL after it in `fallback`, [as viem's docs show](https://viem.sh/docs/clients/transports/fallback#self-hosted-rpc-proxy), and reads still have somewhere to go if the router is down.
+Everything above runs inside one client, so every new page load, Worker or process has to find the bad provider for itself. A router sits between your apps and your providers, checks the providers in the background, and shares what it learns with every client. We make an open-source one, [Lasso](https://github.com/jaxernst/lasso-rpc). In a local test of v0.15.0, once its checks had seen the first provider hang, a brand-new client's first read took about 50 ms; the same read took about 1.1 s with `best-first.mjs` and about 2 s with only the timeout. On request, it also names the provider behind each answer.
+
+In that test the provider had stopped answering everything, including Lasso's checks. If a provider hangs on reads but [still answers those checks](/concepts/circuit-breakers#timeouts), Lasso can keep sending some reads to it first, and each one waits before Lasso tries another provider: about 3 seconds for an `eth_call` by default. So keep the timeout on the router's URL too, and put a direct provider URL after it, [as viem's docs show](https://viem.sh/docs/clients/transports/fallback#self-hosted-rpc-proxy). That URL also answers if the router itself is down.
 
 ## Watch it happen
 
