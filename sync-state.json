@@ -4,8 +4,8 @@
     "observedDeployedSha": "6639e92ef20a625066d42e6c72a0b7dd88edbe59"
   },
   "core": {
-    "release": "v0.16.1",
-    "sourceSha": "13b524c34c7f148647315be4047eb5a330a46cb8"
+    "release": "v0.16.2",
+    "sourceSha": "bdfdb17038c3f90a0d098fa710d144f4330b303a"
   },
   "lastFullAuditAt": "2026-11-26T19:20:51Z"
 }

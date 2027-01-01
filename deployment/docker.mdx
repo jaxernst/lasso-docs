@@ -3,7 +3,7 @@ title: Docker deployment
 description: Run, verify, configure, upgrade, and roll back the public RPC Core image.
 ---
 
-The example below installs the v0.16.1 container. Its image digest and
+The example below installs the v0.16.2 container. Its image digest and
 verification reports are on [versions and evidence](/releases-and-availability).
 
 <Warning>
@@ -20,7 +20,7 @@ requires Docker Compose and OpenSSL for generating local secrets:
 
 ```bash
 mkdir lasso && cd lasso
-curl --fail --location https://github.com/jaxernst/lasso-rpc/releases/download/v0.16.1/compose.yml --output compose.yml
+curl --fail --location https://github.com/jaxernst/lasso-rpc/releases/download/v0.16.2/compose.yml --output compose.yml
 (umask 077; printf 'SECRET_KEY_BASE=%s\nRELEASE_COOKIE=%s\n' "$(openssl rand -hex 64)" "$(openssl rand -hex 32)" > .env)
 docker compose up -d --wait
 curl --fail http://localhost:4000/api/health
@@ -64,7 +64,7 @@ gh attestation verify oci://ghcr.io/jaxernst/lasso-rpc@sha256:DIGEST \
 The signed attestation identifies the publication workflow. Platform BuildKit
 provenance records the pinned public source used for the build; the index also
 contains SBOMs. Source and publication-tooling revisions are recorded separately
-in `container-release.json`. See [Releasing](https://github.com/jaxernst/lasso-rpc/blob/v0.16.1/docs/RELEASING.md) for the verification
+in `container-release.json`. See [Releasing](https://github.com/jaxernst/lasso-rpc/blob/v0.16.2/docs/RELEASING.md) for the verification
 scope, first-publication access setup, and retry behavior.
 
 #### Custom profiles and credentials
@@ -99,7 +99,7 @@ Edit the YAML in `profiles/`, retaining a valid `public.yml`. Additional profile
 need matching filenames and frontmatter slugs: a profile with `slug: my-app` must
 be saved as `my-app.yml`. Lasso loads a profile only from a file named
 `<slug>.yml`; a file under any other name, such as `my-app.yaml`, is not loaded.
-See [Configuration](https://github.com/jaxernst/lasso-rpc/blob/v0.16.1/docs/CONFIGURATION.md)
+See [Configuration](https://github.com/jaxernst/lasso-rpc/blob/v0.16.2/docs/CONFIGURATION.md)
 for supported settings. Files must be readable by UID 10001 and directories
 traversable by that UID; host directories used for writable history must also be
 writable by UID 10001. Keep credential values in `.env` and reference them as
@@ -191,6 +191,14 @@ need it, so check any health check or shutdown hook that calls them.
 
 #### Changes to check for each release
 
+Upgrading from v0.16.1 to v0.16.2 needs no code, storage or configuration
+changes; the container upgrades with the new image alone. It fixes a
+regression where a provider's `api_key` or header value containing
+non-ASCII characters was accepted but never sent, and updates Mint to fix
+[CVE-2026-155482](https://osv.dev/vulnerability/EEF-CVE-2026-155482): a
+hostile or compromised provider could send an oversized `content-length`
+header that spent extra CPU reading it.
+
 Upgrading from v0.15.1 to v0.16.1 needs no storage changes. v0.16.1 includes
 everything planned for v0.16.0, which has no release of its own. After you set
 the cookie, check these changes:
@@ -200,7 +208,7 @@ the cookie, check these changes:
   `world_quicknode` are gone, and `arbitrum_pocket` is new. A data volume that
   already holds profiles keeps its own `public.yml` (step 4 above), so merge
   the changes from the release's
-  [public profile](https://github.com/jaxernst/lasso-rpc/blob/v0.16.1/config/profiles/public.yml).
+  [public profile](https://github.com/jaxernst/lasso-rpc/blob/v0.16.2/config/profiles/public.yml).
 - **Log ranges with that profile:** Arbitrum serves recent `eth_getLogs` ranges
   of up to 3,000 blocks, Optimism up to 9,000, Unichain up to 18,000 and Base up
   to 50,000. World Chain serves 98, and no longer serves
