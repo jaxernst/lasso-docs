@@ -144,6 +144,13 @@ depth, and the widest `eth_getLogs` range any provider served. Run
 retest that finds nothing new to change reports **No changes detected** and
 leaves the profile as is.
 
+The dashboard can't edit `routes` or `role: reserved`, so removing a provider
+a chain's route or reservation names, without also removing the whole chain,
+applies nothing: the current configuration stays live, and Apply explains
+which route or reservation names the provider. Change the route or
+reservation through the [profile API](#the-document) before removing that
+provider.
+
 ## Onboarding: what Lasso checks
 
 When you save, Lasso checks the chain identity (`eth_chainId`) of every new or
