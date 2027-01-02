@@ -265,7 +265,9 @@ With `include_meta=headers`:
 
 ## CORS
 
-All origins are allowed (`*`). Allowed headers:
+All origins are allowed (`*`) unless
+[`LASSO_CORS_ORIGINS`](/configuration/environment-variables#browser-origins)
+names the ones that are. Allowed headers:
 
 - `Content-Type`
 - `Authorization`

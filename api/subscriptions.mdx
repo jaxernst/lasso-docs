@@ -264,6 +264,34 @@ For `logs`, Core accepts a filter object and forwards it to the selected
 upstream. An unsupported field is not rejected locally with a fixed “malformed
 filter” response; upstream validation and error details can vary.
 
+### Subscription errors
+
+When no provider can start an `eth_subscribe`, Core returns `-32000` with a
+`data.reason` that says whether a retry can help:
+
+| `data.reason` | Meaning | Retry |
+| --- | --- | --- |
+| `no_websocket_provider` | No provider the chain uses for `eth_subscribe` has a WebSocket URL. Lasso replies at once, without waiting. | No — it's permanent until the configuration changes. |
+| `timeout` | No provider started the subscription within about four seconds, though at least one has a WebSocket URL. | Yes |
+
+```json
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "error": {
+    "code": -32000,
+    "message": "No provider this chain uses for eth_subscribe has a WebSocket URL, so subscriptions aren't available.",
+    "data": {"reason": "no_websocket_provider"}
+  }
+}
+```
+
+`no_websocket_provider` depends only on configuration, never on a provider's
+health: while a WebSocket provider is connecting, refused, resting or behind
+an open circuit, Lasso keeps trying to start the subscription and returns
+`timeout` if none starts in time. A subscription pinned to a provider with no
+WebSocket URL returns `-32602` instead.
+
 ### Unsubscribe Non-Existent Subscription
 
 **Request:**

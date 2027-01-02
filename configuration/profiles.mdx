@@ -47,6 +47,8 @@ chains:
 | `block_time_ms` | integer | No | Average block time in milliseconds. Sets the profile-head reference window for lag checks, default observation intervals and the continuity freshness bound |
 | `head_policy` | string | No | `off` (default), `local` (one process), or `global` (enrolled fleet). Global mode requires the [publication journal and fleet setup](/deployment/block-continuity) |
 | `routes` | object | No | Maps a method name, or `sends` (every request carrying a signed transaction), to `{only: [provider_id]}` or `{prefer: [provider_id]}`. Added in v0.12.0, replacing `transactions` |
+| `retry_null_latest` | boolean | No | `false` (default). When `true`, a `null` answer for `latest` from `eth_getBlockByNumber`, `eth_getBlockReceipts` or `eth_getBlockTransactionCountByNumber` asks one more provider before it's served; see [missing-block failover](/concepts/provider-selection#missing-block-failover) |
+| `timeouts` | object | No | Maps a method name, or `"*"` for every other method, to its request deadline in milliseconds on this chain, from 1 to 300000. See [Timeouts](#timeouts) |
 
 Without `block_time_ms`, head comparison (lag credit, the agreement band, the
 reference window) and the continuity floor lifetime use the value Lasso ships
@@ -70,7 +72,7 @@ Controls probe frequency and the dashboard lag status threshold. Shared upstream
 | `lag_alert_threshold_blocks` | integer | 3 | Dashboard lag status threshold; this setting does not emit lag warning logs |
 | `background_observations` | boolean | true | Enable periodic heads, chain identity and configured head feeds; client requests remain independent |
 | `http_heads_interval_ms` | integer | `probe_interval_ms` | Normal HTTP head interval; `0` disables polling. A chain polls its upstreams together in one round at the shortest interval they request |
-| `http_backup_interval_ms` | integer | 3 × normal interval | HTTP head interval while WebSocket head evidence is fresh; `0` disables backup polling |
+| `http_backup_interval_ms` | integer | 3 × normal interval | HTTP head interval while `newHeads` evidence is fresh and the provider's HTTP circuit is closed; `0` disables these backup polls, but not identity probes. An open circuit lets no poll through; a half-open one polls at the normal interval even with this at `0` |
 | `chain_identity_interval_ms` | integer | 1800000 (30 min) | HTTP `eth_chainId` probe interval; `0` disables periodic identity checks. A routed request that times out still schedules a probe of its upstream |
 | `evidence_freshness_ms` | integer | 30,000–60,000 from block time | Retained head evidence freshness |
 | `subscribe_new_heads` | boolean | WebSocket setting | Automatic head observation override |
@@ -101,6 +103,56 @@ notice: some plans charge more for a notice than for a request, and on those a
   WebSocket.
 - To poll less often, raise `monitoring.http_heads_interval_ms`. Lasso then
   takes longer to notice a provider that has stopped at an old block.
+
+### Timeouts
+
+Each request has one deadline for all its tries, set by its method. A chain's
+`timeouts` change it for that chain, and a reload applies them to new requests:
+
+```yaml
+chains:
+  ethereum:
+    timeouts:
+      eth_getLogs: 60000
+      debug_traceBlockByNumber: 120000
+```
+
+Quote `"*"` to set every other method at once, since YAML reads a bare `*` as
+an alias:
+
+```yaml
+    timeouts:
+      "*": 20000
+      eth_getLogs: 60000
+```
+
+A method's own value wins, then `"*"`, then its default: 1 s for
+`eth_blockNumber`, `eth_chainId`, `net_version` and `web3_clientVersion`; 2 s
+for balances, nonces, code, gas price, blocks, transactions by hash and
+`eth_newFilter`; 3 s for `eth_getTransactionReceipt`; 5 s for `eth_call`,
+`eth_estimateGas`, `eth_getLogs` and `eth_getFilterLogs`; 10 s for
+`eth_getProof` and any other method; 30 s for `debug_traceTransaction` and
+45 s for `debug_traceBlock`. `"*"` replaces every default, shorter or longer,
+and covers transaction sends and WebSocket subscribes too; `default` is not a
+fallback, it's read as a method name.
+
+A timeout is the deadline for the whole request, not for each try: a read can
+make up to three tries inside it, each on a different channel (one provider
+over one transport, so a provider with both HTTP and WebSocket counts as
+two). When another eligible channel remains, the first try gets at most 60%
+of the deadline before Lasso moves to the next channel with the time left;
+with no other channel, the first try gets the whole deadline. So when a read
+has more than one eligible channel, set the limit to at least 1.7 times what
+the read actually takes, or a channel that hangs can use up the first try's
+share before a working one gets a turn. A value here, `"*"` included, applies
+to client requests only; Lasso's own head polls, subscription backfill and
+latency hedges keep the defaults.
+
+Set your client's own timeout above the deadline, or it hangs up first; the
+same goes for a load balancer or proxy in front of Lasso. Over HTTP/2, Lasso
+can't raise its own 60-second idle limit, so a client that waits longer than
+that in silence needs HTTP/1.1. A load or reload fails, naming the field, on
+a value that isn't a method name or `"*"`, or is outside 1 to 300000.
 
 ### Selection
 
@@ -163,8 +215,8 @@ A profile that still writes a chain `transactions` block fails to load.
 Replace `transactions: {providers: [relay], fallback: none}` with
 `routes: {sends: {only: [relay]}}` and `role: reserved` on each listed
 provider; `fallback: read_providers` becomes `prefer` in place of `only`.
-See the [routes configuration](https://github.com/jaxernst/lasso-rpc/blob/v0.16.2/docs/CONFIGURATION.md#routes-and-reserved-providers)
-and [routing behavior](https://github.com/jaxernst/lasso-rpc/blob/v0.16.2/docs/ROUTING.md#routes)
+See the [routes configuration](https://github.com/jaxernst/lasso-rpc/blob/v0.17.0/docs/CONFIGURATION.md#routes-and-reserved-providers)
+and [routing behavior](https://github.com/jaxernst/lasso-rpc/blob/v0.17.0/docs/ROUTING.md#routes)
 for the full contract, including the private-send example profile.
 
 ### WebSocket

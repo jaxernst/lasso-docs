@@ -19,8 +19,14 @@ its observations.
 
 HTTP `eth_blockNumber` polling follows the shortest positive head interval
 requested by enabled references. `monitoring.http_heads_interval_ms` and
-`http_backup_interval_ms` separate normal polling from polling while WebSocket
-evidence is fresh; legacy `probe_interval_ms` supplies their fallback defaults.
+`http_backup_interval_ms` separate normal polling from polling while
+`newHeads` evidence is fresh and the provider's HTTP circuit is closed; legacy
+`probe_interval_ms` supplies their fallback defaults. `http_backup_interval_ms: 0`
+turns off those backup polls only — identity probes still run on their own
+schedule, and a routed request that times out still asks for one. An open
+HTTP circuit lets no poll through; once it's half-open, polls go out at the
+normal interval even with a fresh `newHeads` feed, since a client request
+rarely reaches a half-open route while a healthy provider is beside it.
 `background_observations: false` disables that reference's periodic work, and
 `0` disables an individual interval. Other references to a shared upstream can
 still request observations. Client requests can supply evidence independently.
@@ -131,8 +137,8 @@ for the remaining admission checks.
 - Verify a representative upstream-backed request; a healthy application
   endpoint does not prove that every provider is usable.
 
-The released [block-sync worker](https://github.com/jaxernst/lasso-rpc/blob/v0.16.2/lib/lasso/core/block_sync/worker.ex),
-[registry](https://github.com/jaxernst/lasso-rpc/blob/v0.16.2/lib/lasso/core/block_sync/registry.ex),
-[head suitability](https://github.com/jaxernst/lasso-rpc/blob/v0.16.2/lib/lasso/core/selection/head_suitability.ex),
-and [probe coordinator](https://github.com/jaxernst/lasso-rpc/blob/v0.16.2/lib/lasso/providers/probe_coordinator.ex)
-are the implementation references for v0.16.2.
+The released [block-sync worker](https://github.com/jaxernst/lasso-rpc/blob/v0.17.0/lib/lasso/core/block_sync/worker.ex),
+[registry](https://github.com/jaxernst/lasso-rpc/blob/v0.17.0/lib/lasso/core/block_sync/registry.ex),
+[head suitability](https://github.com/jaxernst/lasso-rpc/blob/v0.17.0/lib/lasso/core/selection/head_suitability.ex),
+and [probe coordinator](https://github.com/jaxernst/lasso-rpc/blob/v0.17.0/lib/lasso/providers/probe_coordinator.ex)
+are the implementation references for v0.17.0.

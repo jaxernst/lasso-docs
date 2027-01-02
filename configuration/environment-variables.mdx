@@ -20,10 +20,42 @@ description: Runtime variables for RPC Core containers and source deployments.
 | `LASSO_SNAPSHOTS_DIR` | No | Snapshot directory, selected at runtime | `priv/benchmark_snapshots` outside Docker |
 | `LASSO_VM_METRICS_ENABLED` | No | Set to `true` to enable VM metrics | `false` |
 | `LASSO_OTEL_ENABLED` | No | Enable optional [OpenTelemetry tracing](/observability/tracing) (`true`, `false`, `1`, or `0`); invalid values fail startup | `false` |
+| `LASSO_HTTP_COMPRESSION` | No | Gzip HTTP RPC answers over 300 bytes for clients that send `Accept-Encoding: gzip` (`true`, `false`, `1`, or `0`); invalid values fail startup. See [Compressed answers](#compressed-answers) | `false` |
 | `LASSO_HTTP_RESPONSE_HEAP_TUNING_ENABLED` | No | Use a larger short-lived heap while validating completed HTTP upstream responses; benchmark before enabling for latency-bound traffic | `false` |
+| `LASSO_MAX_BATCH_REQUESTS` | No | Most items allowed in one HTTP or WebSocket JSON-RPC batch; a larger batch gets HTTP 400 and one error. See [Batch requests](/api/batch-requests) | `100` |
 | `LASSO_HTTP_POOL_SIZE` | No | Maximum HTTP/1 connections per upstream host and pool | `256` |
 | `LASSO_HTTP_POOL_COUNT` | No | Independent Finch pools per upstream host | `1` |
+| `LASSO_CORS_ORIGINS` | No | Comma-separated browser origins allowed to read HTTP answers, such as `https://app.example.com` or `https://*.example.com`; `*` or unset allows every site. See [Browser origins](#browser-origins) | Any site |
 | `BALANCED_FAST_BETA` | No | Latency exponent for [`balanced-fast`](/concepts/routing-strategies#balanced-fast); a positive number, where higher values favor low latency more strongly | `3.0` |
+
+### Compressed answers
+
+`LASSO_HTTP_COMPRESSION=true` gzips an HTTP RPC answer over 300 bytes when the
+client sends `Accept-Encoding: gzip`, as browsers and many HTTP libraries do
+by themselves. Large answers such as logs use less bandwidth, at the cost of
+CPU on the node. It covers single and batch requests; RPC answers then carry
+`vary: accept-encoding`, compressed or not. WebSocket frames and requests to
+providers are unchanged. If a proxy in front of Lasso already compresses
+answers, leave this off.
+
+### Browser origins
+
+`LASSO_CORS_ORIGINS` limits which sites' pages can read Lasso's HTTP answers:
+
+```bash
+LASSO_CORS_ORIGINS="https://app.example.com,https://*.example.com"
+```
+
+Scheme, host and port must match: `https://app.example.com` doesn't cover
+`http://app.example.com` or a different port. `*.` covers every subdomain but
+not the domain itself. An entry that isn't `*` or a valid origin fails
+startup. Listed sites get CORS headers naming them, including
+`access-control-allow-credentials: true`; other sites get none, so their
+pages can't read an answer, though a plain form-encoded `POST` can still
+reach your providers without a preflight — put a proxy or a key in front to
+stop that. WebSocket connections don't follow this list; they keep their own
+origin check (any site in development, only `PHX_HOST` in production). Unset,
+blank or `*` allows every site, as before.
 
 ### Learned provider limits
 
