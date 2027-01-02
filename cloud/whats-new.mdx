@@ -1,13 +1,19 @@
 ---
 title: What's new
-description: New in Lasso Cloud, one entry per production release.
+description: Lasso Cloud production releases and pricing changes.
 rss: true
 ---
 
-What each production release of Lasso Cloud adds, with a link to the page that
-explains it. To check what's serving right now, read `source_sha` from
+See what changed in Lasso Cloud, including production releases and pricing
+updates, with links to the relevant docs. To check what's serving right now, read `source_sha` from
 [`/api/health`](https://lasso.sh/api/health). RPC Core releases have their own
 notes on [GitHub](https://github.com/jaxernst/lasso-rpc/releases).
+
+<Update label="January 2, 2027" description="Price change" tags={["Pricing", "Subscriptions"]}>
+
+- **[Subscription events cost a third of what they did.](/cloud/serving-access-and-pricing)** On premium providers, each event a WebSocket subscription sends you now weighs 1 CU instead of 3, before the strategy factor. On `load-balanced`, that's $0.000005 an event, down from $0.000015. Subscriptions on `/profile/public` still aren't charged.
+
+</Update>
 
 <Update label="December 11, 2026" description="Release 358" tags={["Routing", "Reliability"]}>
 
