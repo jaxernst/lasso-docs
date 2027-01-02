@@ -174,7 +174,6 @@
               {
                 "group": "Guides",
                 "pages": [
-                  "guides/viem-fallback",
                   "guides/viem-ethers-fallback",
                   "guides/private-sends",
                   "guides/declarative-routing"
@@ -272,6 +271,16 @@
     ]
   },
   "redirects": [
+    {
+      "source": "/guides/viem-fallback",
+      "destination": "https://lasso.sh/articles/viem-fallback",
+      "permanent": false
+    },
+    {
+      "source": "/guides/viem-fallback.md",
+      "destination": "https://lasso.sh/articles/viem-fallback.md",
+      "permanent": false
+    },
     {"source": "/support", "destination": "/support-security-lifecycle"},
     {
       "source": "/cloud/block-continuity",
