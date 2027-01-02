@@ -97,20 +97,36 @@ spent budget sends nothing, so it never opens a circuit or starts a cooldown.
 
 ### Rate-limit cooldowns
 
-An HTTP 429 or 402 moves the provider behind healthy ones for as long as it asks.
-Lasso reads the delay in this order:
+An HTTP 429 or 402, or any other reply the capacity classifier recognizes as
+a rate limit, rests the refusing provider on that transport alone (HTTP and
+WebSocket rest separately), so it ranks behind every provider that isn't
+resting and still serves when nothing else can. Lasso reads a stated wait in
+this order:
 
 1. A `Retry-After` header, in seconds or as an HTTP date.
 2. `data.retry_after_ms` in the JSON-RPC error body.
 3. `data.retry_after` in whole seconds. Values with units, such as `120ms`, are ignored.
 4. A delay in the error message, such as `Try again in 120 seconds`.
 
-Without any of these, the default cooldown is 30 seconds. Every delay is capped
-at ten minutes. A zero or past `Retry-After` falls through to the body hint or
-the default, so it can't send traffic straight back to a provider that is still
-refusing. Lasso keeps the refusal's JSON-RPC code and up to 1,000 bytes of its
-message, and discards the rest of the body. A quota refusal keeps its longer
-cooldown.
+With a stated wait, the rest lasts at least that long. Without one, the rest
+is 250 ms, and doubles on each further refusal that arrives after the
+previous rest ran out — 500 ms, then 1 s, 2 s, and on up to a 10-minute cap —
+until an answer on that provider and transport ends it and resets the
+doubling. HTTP 402, or wording that plainly says a day's, a month's or a
+plan's allowance or the credits are used up, rests the provider for an hour
+when it states no wait, even if it also names a plan tier; a per-second or
+per-minute limit doesn't get the hour. A refusal that arrives while a rest is
+already running can only extend it, never shorten it, and doesn't by itself
+advance the doubling. Every stated wait is capped at ten minutes. A zero or
+past `Retry-After` falls through to the body hint or the default, so it can't
+send traffic straight back to a provider that is still refusing. Lasso keeps
+the refusal's JSON-RPC code and up to 1,000 bytes of its message, and
+discards the rest of the body.
+
+For 10 seconds after a capacity refusal on a profile's chain, `balanced-fast`
+spreads reads evenly over the quick providers that aren't resting, instead of
+favoring the single fastest one, so that one is less likely to hit its own
+limit next; see [balanced-fast](/concepts/routing-strategies#balanced-fast).
 
 Inspect the affected transport and region. An aggregate warning may represent only part of the deployment. Do not interpret a regional problem as proof that every region is unavailable.
 

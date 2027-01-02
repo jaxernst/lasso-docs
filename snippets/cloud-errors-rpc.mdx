@@ -14,7 +14,7 @@
 | `provider_error` | 200 | Varies | Check whether the request was applied, such as whether a transaction landed, before sending it again. |
 | `rate_limit` | 200 | Varies | Check whether the request was applied, such as whether a transaction landed, before sending it again. |
 | `timeout` | 200 | Varies | Check whether the request was applied, such as whether a transaction landed, before sending it again. |
-| `batch_too_large` | 400 | No | Send at most 50 items per batch. |
+| `batch_too_large` | 400 | No | Send at most 50 calls per batch. |
 | `empty_batch` | 400 | No | Send at least one JSON-RPC request. |
 | `invalid_field` | 400 | No | Use /profile/&lt;slug>/&lt;strategy>/&lt;chain> or /&lt;chain>. |
 | `invalid_request` | 400 | No | Send a bounded JSON-RPC envelope. |

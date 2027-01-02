@@ -111,8 +111,8 @@ exceeds five seconds. `snapshot_status` and `snapshot_age_ms` expose that
 freshness. `nodes_configured` reports the configured expected count when set;
 `nodes_total` is at least the connected count. These diagnostics do not make a
 live request to every upstream. This is the behavior of the released
-[health controller](https://github.com/jaxernst/lasso-rpc/blob/v0.16.1/lib/lasso_web/controllers/health_controller.ex)
-and [topology status function](https://github.com/jaxernst/lasso-rpc/blob/v0.16.1/lib/lasso/cluster/health_topology.ex).
+[health controller](https://github.com/jaxernst/lasso-rpc/blob/v0.17.0/lib/lasso_web/controllers/health_controller.ex)
+and [topology status function](https://github.com/jaxernst/lasso-rpc/blob/v0.17.0/lib/lasso/cluster/health_topology.ex).
 
 ## Readiness
 
@@ -136,6 +136,14 @@ profile; omit `profile` to use `public`. Each item in `checks` includes
 `chain_id`, `status`, and a `reason`: `no_eligible_upstream`,
 `stale_or_missing_head`, or `null` when ready. An unknown profile or chain
 returns `reason: "profile_or_chain_not_configured"`.
+
+On a chain with a single provider, this can stay `503` for up to 10 minutes
+after its latest refused request, or for an hour after an HTTP 402 or a
+reply that says the plan's allowance is used up, since each new refusal can
+extend that wait (see [rate-limit cooldowns](/concepts/circuit-breakers#rate-limit-cooldowns)).
+Don't take a node out of rotation on this check alone when its chain has one
+provider: without reads reaching it, the node can't notice that the provider
+is answering again until the wait runs out.
 
 Both checks read local state and make no upstream request, so they don't prove
 a particular RPC method will succeed. Monitor an upstream-backed request

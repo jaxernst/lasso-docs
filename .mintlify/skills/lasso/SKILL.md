@@ -144,7 +144,10 @@ Public (`public`) or Premium (`premium`) profile selected in the RPC URL.
 Custom profile coverage comes from that profile document.
 
 JSON-RPC batches accept 1–50 items. An empty batch returns Invalid Request
-(`-32600`); larger batches return `batch_too_large` with `max_batch_size: 50`.
+(`-32600`, HTTP 400). Larger batches return HTTP 400 `batch_too_large` with
+`max_batch_size: 50` and the batch's `batch_size`. Set `batchMaxCount` in ethers
+or `batchSize` in viem to 50 or less; ethers' own `eth_chainId` counts toward
+`batchMaxCount`.
 Rate limits count each batch item, including notifications. A batch's
 `x-lasso-cu` and `x-lasso-usd` add up its successful routed results, each at
 its single-request price. Items answered without an upstream (`eth_chainId`),
@@ -344,9 +347,9 @@ whether or not charges are being recorded.
 
 Lasso charges only successful results. Every final JSON-RPC error is free,
 including execution reverts and provider rate-limit errors after failover.
-Subscription notification pricing is unchanged. Charges settle to the account
-in the background, normally within a minute. `x-lasso-balance-usd` is an
-estimate after this charge on every access, Public included: the last settled
+Each delivered subscription event costs 1 CU times the routing strategy's
+multiplier. Charges settle to the account in the background, normally within a
+minute. `x-lasso-balance-usd` is an estimate after this charge on every access, Public included: the last settled
 balance less charges the answering server has not yet settled. Charges another
 server took appear once they settle, so consecutive responses can differ and a
 balance can dip a few cents below zero; the next purchase repays it first.

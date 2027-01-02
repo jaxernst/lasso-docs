@@ -78,6 +78,18 @@ budget. A valid `null` block or empty logs answer can instead use the
 separate one-send missing-block recovery, which an upstream error leaves
 available.
 
+A chain's [`retry_null_latest: true`](/configuration/profiles#chain-fields)
+extends that one-send recovery to a `null` answer for `latest` from
+`eth_getBlockByNumber`, `eth_getBlockReceipts` or
+`eth_getBlockTransactionCountByNumber`: Lasso asks one other provider with a
+fresh head within the chain's head band of the highest fresh head among
+providers serving the method, within the request's deadline and dispatch
+budget. If that provider also answers `null`, fails, or can't be used, the
+client gets the original `null`. It is off by default, since a `null` at the
+head can be correct when a provider's backend hasn't stored the block it just
+announced. Other block tags, transaction and receipt lookups, pinned requests
+and requests under `head_policy` keep their first answer.
+
 A route that background head rounds measure behind the other upstreams is
 deferred, not excluded, for requests that need the moving head; its need comes
 from the request's own parameters, and the deferral band scales with the
@@ -112,8 +124,8 @@ chains:
 
 The profile body accepts only the `chains` mapping. A
 `routing.method_overrides` block is not supported. See the released
-[file schema](https://github.com/jaxernst/lasso-rpc/blob/v0.16.1/lib/lasso/config/file_schema.ex)
-and [configuration reference](https://github.com/jaxernst/lasso-rpc/blob/v0.16.1/docs/CONFIGURATION.md#provider-capabilities).
+[file schema](https://github.com/jaxernst/lasso-rpc/blob/v0.17.0/lib/lasso/config/file_schema.ex)
+and [configuration reference](https://github.com/jaxernst/lasso-rpc/blob/v0.17.0/docs/CONFIGURATION.md#provider-capabilities).
 
 ## Strategy ranking
 

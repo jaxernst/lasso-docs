@@ -40,13 +40,17 @@ Ordinary RPC execution still follows the [method safety contract](/api/supported
 
 ## Batches
 
-Send a JSON-RPC array in one text frame. The same `max_batch_requests` limit
-as HTTP applies (50 items by default). Lasso returns one array in request
-order and omits notification entries; a batch of only notifications produces
-no reply frame. `eth_subscribe` and `eth_unsubscribe` require unary messages
-and return a per-item error inside a batch. A WebSocket batch runs one item
-at a time, and the connection stays available for other messages while it
-runs; HTTP runs up to four items at a time per batch.
+Send a JSON-RPC array in one text frame. The same `LASSO_MAX_BATCH_REQUESTS`
+limit as HTTP applies (100 items by default), and a batch over it gets the
+same error in one frame. Lasso returns one array in request order and omits
+notification entries; a batch of only notifications produces no reply frame.
+`eth_subscribe` and `eth_unsubscribe` require unary messages and return a
+per-item error inside a batch. A WebSocket batch runs one item at a time, and
+the connection stays available for other messages while it runs; HTTP runs up
+to four items at a time per batch. Items share the same 8-second-from-arrival
+deadline cap as HTTP, so a large batch at a slow provider can lose its last
+calls to it — 100 calls at 100 ms each need 10 seconds, run one at a time.
+Send smaller batches, or single messages, to a slow provider over WebSocket.
 
 ```json
 [{"jsonrpc":"2.0","method":"eth_chainId","id":1},{"jsonrpc":"2.0","method":"eth_blockNumber","id":2}]
